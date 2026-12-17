@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { setStoredProfile } from '@/lib/profileClient'
 import { AVATAR_TOKENS, AVATAR_COLORS, type AvatarToken } from '@/lib/profileAvatars'
 
@@ -20,13 +20,73 @@ function Avatar({ name, avatar, size = 56 }: { name: string; avatar: string; siz
   )
 }
 
-export function ProfilePicker({ profiles }: { profiles: ProfileSummary[] }) {
+export function ProfilePicker({ profiles: initialProfiles }: { profiles: ProfileSummary[] }) {
+  const [profiles, setProfiles] = useState(initialProfiles)
   const [selecting, setSelecting] = useState<string | null>(null)
   const [adding, setAdding] = useState(profiles.length === 0)
   const [name, setName] = useState('')
   const [avatar, setAvatar] = useState<AvatarToken>('blue')
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [managing, setManaging] = useState(false)
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  async function handleExport(profile: ProfileSummary) {
+    // The API route sets Content-Disposition: attachment, so a plain
+    // navigation is enough to trigger the browser's download — no need to
+    // fetch + blob it client-side like mobile/'s Web Share fallback does.
+    window.location.href = `/api/profile/${profile.id}/export`
+    setNotice(`Exporting a backup for ${profile.name}…`)
+  }
+
+  async function handleDelete(profile: ProfileSummary) {
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const res = await fetch(`/api/profile/${profile.id}`, { method: 'DELETE' })
+      if (!res.ok) throw new Error('delete failed')
+      setProfiles((prev) => prev.filter((p) => p.id !== profile.id))
+      setNotice(`Deleted ${profile.name} and all of their progress.`)
+    } catch {
+      setError("Couldn't delete that profile — try again.")
+    } finally {
+      setConfirmDeleteId(null)
+      setBusy(false)
+    }
+  }
+
+  async function handleImportFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const text = await file.text()
+      const res = await fetch('/api/profile/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ backup: JSON.parse(text) }),
+      })
+      if (!res.ok) {
+        const { error: message } = await res.json().catch(() => ({ error: null }))
+        setError(message ?? "Couldn't read that backup file — try again.")
+        return
+      }
+      const { profile } = await res.json()
+      setProfiles((prev) => [...prev, profile])
+      setNotice(`Imported ${profile.name} as a new profile.`)
+    } catch {
+      setError("Couldn't read that backup file — try again.")
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function selectProfile(profile: ProfileSummary) {
     setSelecting(profile.id)
@@ -78,23 +138,76 @@ export function ProfilePicker({ profiles }: { profiles: ProfileSummary[] }) {
     <div className="space-y-6">
       {profiles.length > 0 && (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          {profiles.map((profile) => (
-            <button
-              key={profile.id}
-              onClick={() => selectProfile(profile)}
-              disabled={selecting !== null}
-              className="flex flex-col items-center gap-2 p-4 rounded-lg border border-neutral-200 dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-600 disabled:opacity-50 min-h-[104px]"
-            >
-              <Avatar name={profile.name} avatar={profile.avatar} />
-              <span className="text-sm font-medium truncate w-full text-center">
-                {selecting === profile.id ? 'Loading…' : profile.name}
-              </span>
-            </button>
-          ))}
+          {profiles.map((profile) =>
+            managing ? (
+              <div
+                key={profile.id}
+                className="flex flex-col items-center gap-2 p-4 rounded-lg border border-neutral-200 dark:border-neutral-800 min-h-[104px]"
+              >
+                <Avatar name={profile.name} avatar={profile.avatar} />
+                <span className="text-sm font-medium truncate w-full text-center">{profile.name}</span>
+                {confirmDeleteId === profile.id ? (
+                  <div className="flex flex-col gap-1 w-full">
+                    <p className="text-xs text-center text-red-600">Delete all progress?</p>
+                    <div className="flex gap-1">
+                      <button
+                        disabled={busy}
+                        onClick={() => handleDelete(profile)}
+                        className="flex-1 text-xs px-2 py-1 rounded bg-red-600 text-white disabled:opacity-50"
+                      >
+                        Delete
+                      </button>
+                      <button disabled={busy} onClick={() => setConfirmDeleteId(null)} className="flex-1 text-xs px-2 py-1 rounded border">
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex gap-1 w-full">
+                    <button disabled={busy} onClick={() => handleExport(profile)} className="flex-1 text-xs px-2 py-1 rounded border disabled:opacity-50">
+                      Export
+                    </button>
+                    <button
+                      disabled={busy}
+                      onClick={() => setConfirmDeleteId(profile.id)}
+                      className="flex-1 text-xs px-2 py-1 rounded border border-red-300 text-red-600 disabled:opacity-50"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <button
+                key={profile.id}
+                onClick={() => selectProfile(profile)}
+                disabled={selecting !== null}
+                className="flex flex-col items-center gap-2 p-4 rounded-lg border border-neutral-200 dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-600 disabled:opacity-50 min-h-[104px]"
+              >
+                <Avatar name={profile.name} avatar={profile.avatar} />
+                <span className="text-sm font-medium truncate w-full text-center">
+                  {selecting === profile.id ? 'Loading…' : profile.name}
+                </span>
+              </button>
+            )
+          )}
         </div>
       )}
 
+      {profiles.length > 0 && (
+        <button
+          onClick={() => {
+            setManaging((m) => !m)
+            setConfirmDeleteId(null)
+          }}
+          className="text-xs underline text-neutral-500 min-h-11"
+        >
+          {managing ? 'Done managing profiles' : 'Manage profiles (export / delete)'}
+        </button>
+      )}
+
       {error && <p className="text-sm text-red-600">{error}</p>}
+      {notice && <p className="text-sm text-green-700">{notice}</p>}
 
       {adding ? (
         <form onSubmit={createProfile} className="space-y-4 border rounded-lg p-4">
@@ -160,6 +273,15 @@ export function ProfilePicker({ profiles }: { profiles: ProfileSummary[] }) {
           + Add a profile
         </button>
       )}
+
+      <input ref={fileInputRef} type="file" accept="application/json" className="hidden" onChange={handleImportFile} />
+      <button
+        onClick={() => fileInputRef.current?.click()}
+        disabled={busy}
+        className="w-full px-4 py-2 rounded-md border border-neutral-200 dark:border-neutral-800 text-sm text-neutral-500 min-h-11 disabled:opacity-50"
+      >
+        Import a backup
+      </button>
     </div>
   )
 }

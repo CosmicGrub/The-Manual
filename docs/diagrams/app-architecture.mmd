@@ -1,16 +1,49 @@
-%% The Manual — app data flow: content pipeline, DB, API, UI.
-flowchart LR
+%% The Manual — two-fork architecture: shared content/core, then PC vs
+%% standalone-Android data flow, joined by the cross-fork backup/export path.
+%% See MASTERFILE.md §3.6.5 for the full narrative this diagram summarizes.
+flowchart TB
     subgraph Source["Git-versioned source of truth"]
         MDX["content/**/*.mdx\n(lessons)"]
         QUIZ["content/**/*.quiz.json"]
+        DOCS["docs/curriculum/*.md\n(checkpoints + resources)"]
+        SUPP["content/**/*.supplementary.json"]
     end
 
-    MDX --> VELITE["velite build\n(typed content index)"]
-    VELITE --> SEED["prisma/seed.ts"]
-    SEED --> DB[("SQLite / Postgres\nUser, Module, Progress,\nQuizAttempt, Checkpoint,\nReviewState")]
+    subgraph Core["packages/core — shared, zero framework imports"]
+        LOGIC["srs.ts · quizGrading.ts\nsuggestedNext.ts · checkpoints.ts\ntracks.ts · profileAvatars.ts\ncurriculumDocs.ts · supplementaryMode.ts\nadultContent.ts · backup.ts · types.ts"]
+    end
 
-    QUIZ --> UI
-    VELITE --> UI["Next.js App Router\npages + components"]
-    DB <--> API["Next.js API routes\n/api/progress\n/api/quiz-attempts\n/api/review-queue"]
-    API <--> UI
-    UI --> Learner(("Learner"))
+    MDX --> Core
+    DOCS --> Core
+
+    subgraph PC["app/ — PC/LAN fork"]
+        PVELITE["velite build\n+ prisma/seed.ts"]
+        PDB[("SQLite / Postgres\nProfile, Progress, QuizAttempt,\nModule, Checkpoint,\nCheckpointSubmission, ReviewState")]
+        PAPI["Next.js API routes\n/api/profile[/:id][/export]\n/api/profile/import\n/api/progress · /api/quiz-attempts\n/api/review-queue"]
+        PUI["Next.js App Router\npages + components\n(error.tsx / global-error.tsx)"]
+        PVELITE --> PDB
+        PDB <--> PAPI
+        PAPI <--> PUI
+    end
+
+    subgraph Mobile["mobile/ — standalone Android fork (no server, no network)"]
+        MBUNDLE["velite + gen-*.{mjs,ts}\n-> bundled #content/*.json"]
+        MDB[("On-device SQLite\n@capacitor-community/sqlite\nprofile, progress, quiz_attempt,\nreview_state, checkpoint_submission")]
+        MUI["Vite + React 19 SPA\nhash router + components\n(ErrorBoundary)"]
+        MBUNDLE --> MUI
+        MUI <--> MDB
+    end
+
+    QUIZ --> PUI
+    QUIZ --> MBUNDLE
+    SUPP --> PUI
+    SUPP --> MBUNDLE
+    Core -. imported by .-> PUI
+    Core -. imported by .-> PAPI
+    Core -. imported by .-> MUI
+    Core -. imported by .-> MDB
+
+    PDB <-. "ProfileBackup JSON\n(export / import, either direction)" .-> MDB
+
+    PUI --> Learner(("Learner"))
+    MUI --> Learner

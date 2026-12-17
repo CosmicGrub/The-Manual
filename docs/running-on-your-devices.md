@@ -1,6 +1,11 @@
 # Running The Manual across your devices
 
-Target setup: the app's server runs on one PC (Windows, macOS, or any Linux distro), and your **Galaxy Z Fold 5** and **Galaxy Tab S9 FE** reach it over the same Wi-Fi network and install it as an app. This is a local-first, single-learner app (see MASTERFILE.md §3) — there's no cloud server to point at; the PC *is* the server.
+This repo is two forks of the same app (see MASTERFILE.md §3.6.5) — pick whichever fits a device, or run both:
+
+- **`app/` (PC/LAN fork)** — a real server, run on one PC. Your other devices reach it over Wi-Fi in a browser or install it as a PWA. §1-4 below cover this.
+- **`mobile/` (standalone Android fork)** — a genuinely offline Android app with its own on-device database. No PC, no network, no account — install the APK and it works on its own. §5 below covers this.
+
+Both forks are local-first, single-learner (or single-household) apps — there's no cloud server either way, and no accounts: you pick or create a named local profile on first launch, the same as a shared game console's local profiles. A profile's progress is NOT automatically shared between the two forks — if you use both, carry progress over with the backup/export feature (§6).
 
 ## 1. Run it on the PC
 
@@ -68,7 +73,7 @@ Both devices need to be on the **same Wi-Fi network** as the PC.
 2. If a firewall prompt appears the first time the server starts (Windows Defender Firewall, macOS's firewall), **allow** the connection — that prompt is the OS asking whether Node/Docker may accept incoming network requests, which is exactly what you want here.
 3. On the Z Fold 5 or Tab S9 FE, open Chrome and go to `http://<that-IP>:3000` (e.g. `http://192.168.1.23:3000`).
 
-## 3. Install it as an app on Android
+## 3. Install the PC fork as a PWA on Android
 
 Once the page loads in Chrome on either device:
 
@@ -91,14 +96,56 @@ Browsers restrict full PWA install behavior to "secure contexts": `https://` or 
   ```
   This is optional polish, not required to use the app.
 
-## 5. Summary of what's covered
+## 5. The standalone Android app (`mobile/` fork — sideload, no PC)
+
+This is a genuinely different app, not a shortcut to the PWA above: it's a Capacitor-wrapped build with its own on-device SQLite database (`@capacitor-community/sqlite`), built from `mobile/`. There's no server anywhere in this path — no PC needs to be running, ever, not even on first launch — and the Android manifest deliberately carries no `INTERNET` permission. See MASTERFILE.md §3.6.5 for why (Prisma's query engine doesn't officially support Android as a runtime target, which is what rules out just embedding the PC fork's server).
+
+### Installing a signed APK someone already built for you
+
+If you were handed a `.apk` file directly (the usual case — see "Building it yourself" below for doing this from source):
+
+1. On the Android device: **Settings → Apps → Special app access → Install unknown apps** → pick the app you'll open the file with (e.g. Files, or your browser) → allow it to install unknown apps. This is normal for sideloading anything outside the Play Store — Android just wants an explicit yes.
+2. Transfer the `.apk` to the device (USB cable + a file manager, or any cloud/chat transfer you already use) and tap it to install.
+3. Open **The Manual**. First launch lands on the same kind of profile picker as the PC fork — pick or create a local profile; progress is tracked per-profile, on-device, from then on.
+
+Reinstalling a *newer* build signed with the *same* keystore updates in place, keeping all profiles and progress. A build signed with a **different** keystore (e.g. after losing the original signing key) can't be installed over the old one — Android will refuse it as a different app. That case needs a fresh install (uninstall the old one first), which loses on-device data unless you exported a backup first — see §6 below, and do this *before* uninstalling.
+
+### Building it yourself
+
+From the repo root, with the Android SDK installed (`cmdline-tools`, `platform-tools`, `platforms;android-35`, `build-tools;35.0.0`) and a release keystore generated (`keytool -genkeypair -v -keystore release.keystore -alias manual -keyalg RSA -keysize 2048 -validity 10000`, then keep both the keystore file and its password somewhere safe — **never commit either to git**):
+
+```bash
+cd mobile
+npm install
+npm run build          # velite + content bundling + vite build
+npx cap sync android    # first time: npx cap add android, then re-apply the
+                         # INTERNET-permission removal in AndroidManifest.xml
+cd android
+./gradlew assembleRelease --no-daemon
+# sign + align the output APK with your keystore (zipalign, then apksigner sign),
+# then apksigner verify to confirm it installs cleanly
+```
+
+The resulting signed `.apk` is what §"Installing a signed APK" above describes handing to a device.
+
+## 6. Moving progress between the two forks, deleting a profile, and what happens if something crashes
+
+Both forks share the same backup format (`packages/core/src/backup.ts`) — a portable, per-profile JSON file. This is also your only way to preserve progress across a phone reset, a fresh APK install signed with a different keystore, or rebuilding the PC fork's Docker volume from scratch.
+
+- **Export:** open the profile picker (`/profiles` on the PC fork, the same screen on mobile), tap **"Manage profiles (export / delete)"**, then **Export** on the profile you want. The PC fork downloads the file directly; mobile offers the system share sheet (save it, email it to yourself, AirDrop/Nearby Share it — whatever's easiest) or falls back to a download if sharing isn't available.
+- **Import:** on the destination fork's profile picker, tap **"Import a backup"** and pick the `.json` file. This always creates a **new** profile (never overwrites one already on the device) — the backup's own row ids are discarded and regenerated, so the same file can be imported more than once without colliding with anything.
+- **Delete a profile:** same "Manage profiles" view, **Delete**, then confirm — this permanently removes that profile and everything it ever recorded (progress, quiz attempts, review schedule, checkpoint submissions) on that device. Export first if you want to keep a copy.
+- **If something crashes:** both forks catch unexpected errors with a friendly "Something went wrong" screen instead of a blank page — "Try again" retries in place, "Switch profile" gets you back to the picker. Nothing you've already saved is lost; a crash mid-action just means that one action didn't save.
+
+## 7. Summary of what's covered
 
 | Device | How | Status |
 |---|---|---|
-| Windows PC | Docker or native Node | ✅ |
-| macOS | Docker or native Node | ✅ |
-| Linux (any distro) | Docker (identical everywhere) or native Node | ✅ |
-| Galaxy Z Fold 5 | Chrome over LAN, installable as PWA, responsive folded/unfolded | ✅ |
-| Galaxy Tab S9 FE | Chrome over LAN, installable as PWA | ✅ |
+| Windows PC | Docker or native Node (`app/`) | ✅ |
+| macOS | Docker or native Node (`app/`) | ✅ |
+| Linux (any distro) | Docker (identical everywhere) or native Node (`app/`) | ✅ |
+| Galaxy Z Fold 5 | Chrome over LAN, installable as PWA (`app/`), responsive folded/unfolded — or a sideloaded standalone APK (`mobile/`) | ✅ |
+| Galaxy Tab S9 FE | Chrome over LAN, installable as PWA (`app/`) — or a sideloaded standalone APK (`mobile/`) | ✅ |
+| Any other Android device | Sideloaded standalone APK (`mobile/`), fully offline, no PC required | ✅ |
 
-See MASTERFILE.md §3.6 for what's still phase-2 (multi-user auth, a real hosted deployment instead of LAN-only, etc.) — this setup is single-learner, local-network, by design.
+See MASTERFILE.md §3.6 for what's still phase-2 (multi-user auth on the PC fork, a real hosted deployment instead of LAN-only, etc.) — this setup is single-learner (or single-household), local-first, by design on both forks.

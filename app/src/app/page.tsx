@@ -1,9 +1,9 @@
 import { redirect } from 'next/navigation'
 import { db } from '@/lib/db'
 import { getActiveProfile } from '@/lib/profile'
-import { TRACKS, getTrackName } from '@/lib/tracks'
-import { SkillTree, type TrackSummary } from '@/components/SkillTree'
-import { SupplementaryToggle } from '@/components/SupplementaryToggle'
+import { TRACKS } from '@/lib/tracks'
+import { type TrackSummary } from '@/components/SkillTree'
+import { Dashboard } from '@/components/Dashboard'
 import { suggestedNextForTrack } from '@/lib/suggestedNext'
 
 // Dynamic by nature (per-user progress, read live) — must not be statically
@@ -35,50 +35,21 @@ export default async function DashboardPage() {
     .map((t) => suggestedNextForTrack(t.id, progress))
     .filter((s): s is NonNullable<typeof s> => s !== null)
 
+  // No progress anywhere yet — recommend the very first lesson of the
+  // first track (cs-foundations) as this brand-new profile's starting
+  // point, same "suggestedNextForTrack with empty progress" trick the
+  // real algorithm already handles (every tier is non-solid, so it
+  // returns tier 0's first lesson).
+  const firstLesson = progress.length === 0 ? suggestedNextForTrack(TRACKS[0].id, []) : null
+
   return (
-    <main className="space-y-8">
-      <header>
-        <h1 className="text-2xl font-semibold">The Manual</h1>
-        <p className="text-neutral-500">Welcome back, {profile.name}. Here's where you stand across all 9 tracks.</p>
-      </header>
-
-      {suggestions.length > 0 && (
-        <section>
-          <h2 className="text-lg font-medium mb-2">Continue learning</h2>
-          <ul className="space-y-2">
-            {suggestions.map((s) => (
-              <li key={s.trackId}>
-                <a
-                  href={`/tracks/${s.trackId}/${s.tier}/${s.slug}`}
-                  className="block border rounded-lg p-3 hover:bg-neutral-50 dark:hover:bg-neutral-900"
-                >
-                  <p className="font-medium">{s.title}</p>
-                  <p className="text-sm text-neutral-500">
-                    {getTrackName(s.trackId)} · Tier {s.tier} · ~{s.estimatedHours}h
-                    {s.reason === 'revisit-weak' && ' · weak mastery here — worth another pass before moving on'}
-                    {s.reason === 'continue' && ' · continue where you left off'}
-                  </p>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <SkillTree tracks={tracks} />
-
-      <div className="flex flex-wrap gap-3">
-        <a href="/review" className="inline-block px-4 py-2 rounded-md bg-neutral-900 text-white">
-          Go to today's spaced-repetition review
-        </a>
-        <a href="/resources" className="inline-block px-4 py-2 rounded-md border border-neutral-300 dark:border-neutral-700">
-          Browse the resource library
-        </a>
-      </div>
-
-      <div className="border-t border-neutral-200 dark:border-neutral-800 pt-4">
-        <SupplementaryToggle />
-      </div>
-    </main>
+    <Dashboard
+      profileId={profile.id}
+      profileName={profile.name}
+      tracks={tracks}
+      suggestions={suggestions}
+      hasAnyProgress={progress.length > 0}
+      firstLesson={firstLesson}
+    />
   )
 }

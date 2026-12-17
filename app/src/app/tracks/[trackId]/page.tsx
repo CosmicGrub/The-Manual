@@ -1,8 +1,10 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { isAdultContentTier } from '@the-manual/core'
 import { getAllTrackIds, getLessonsByTrackAndTier } from '@/lib/content'
 import { getAllSupplementaryForTrack } from '@/lib/supplementary'
 import { TRACKS, TIER_LABELS, getTrackName } from '@/lib/tracks'
+import { AdultContentNotice } from '@/components/AdultContentNotice'
 
 // Statically generated at build time for every track — this page has zero
 // server dependency once built, which is what makes it work fully offline
@@ -53,6 +55,11 @@ export default async function TrackPage(props: { params: Promise<{ trackId: stri
                 </Link>
               </div>
             </div>
+            {isAdultContentTier(trackId, tier) && (
+              <div className="mt-2">
+                <AdultContentNotice />
+              </div>
+            )}
             {lessons.length === 0 ? (
               <p className="text-sm text-neutral-500 mt-1">No lessons written yet — see docs/curriculum/{trackId}.md for the syllabus.</p>
             ) : (

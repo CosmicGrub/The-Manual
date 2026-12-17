@@ -1,7 +1,8 @@
-import { TIER_LABELS, getTrackName } from '@the-manual/core'
+import { TIER_LABELS, getTrackName, isAdultContentTier } from '@the-manual/core'
 import { getLessonsByTrackAndTier } from '../lib/content'
 import { getAllSupplementaryForTrack } from '../lib/supplementary'
 import { navigate } from '../router'
+import { AdultContentNotice } from '../components/AdultContentNotice'
 
 // Ported from app/'s /tracks/[trackId]/page.tsx, now at full feature parity:
 // checkpoint, resources, and foundations links all wired (see
@@ -49,6 +50,11 @@ export function TrackPage({ trackId }: { trackId: string }) {
                 </button>
               </div>
             </div>
+            {isAdultContentTier(trackId, tier) && (
+              <div className="mt-2">
+                <AdultContentNotice />
+              </div>
+            )}
             {lessons.length === 0 ? (
               <p className="text-sm text-neutral-500 mt-1">No lessons written yet.</p>
             ) : (

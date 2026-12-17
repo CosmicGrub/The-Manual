@@ -3,7 +3,17 @@
 // src/lib/db.ts, just called directly from React components instead of over
 // HTTP, since there's no server here to route through. Business logic
 // (SM-2 scheduling) comes from @the-manual/core, not reimplemented here.
-import { nextReviewState, type ProgressRow } from '@the-manual/core'
+import {
+  nextReviewState,
+  type ProgressRow,
+  type ProfileBackup,
+  type BackupProgressRow,
+  type BackupQuizAttempt,
+  type BackupReviewState,
+  type BackupCheckpointSubmission,
+  BACKUP_FORMAT,
+  BACKUP_VERSION,
+} from '@the-manual/core'
 import { getDb, newId, nowIso, queryAll, queryOne, run } from './db'
 
 export type Profile = { id: string; name: string; avatar: string; createdAt: string }
@@ -28,6 +38,11 @@ export async function getProfile(id: string): Promise<Profile | undefined> {
     [id]
   )
   return row && { id: row.id, name: row.name, avatar: row.avatar, createdAt: row.created_at }
+}
+
+/** Cascades via the schema's ON DELETE CASCADE + the PRAGMA foreign_keys = ON set in db.ts — one statement removes every row this profile ever wrote. */
+export async function deleteProfile(id: string): Promise<void> {
+  await run('DELETE FROM profile WHERE id = ?', [id])
 }
 
 export async function getProgress(profileId: string): Promise<ProgressRow[]> {
@@ -201,4 +216,123 @@ export async function getCheckpointSubmissions(profileId: string, checkpointId: 
     [profileId, checkpointId]
   )
   return rows.map((r) => ({ id: r.id, artifactUrl: r.artifact_url, status: r.status, createdAt: r.created_at }))
+}
+
+/**
+ * Serializes everything this profile owns into the shared, portable
+ * backup format (@the-manual/core/backup.ts) — the only way this fork's
+ * progress survives losing the device or clearing app data. See
+ * ProfilesPage.tsx for how this gets handed to the user (Web Share API,
+ * falling back to a blob download).
+ */
+export async function exportProfileData(profileId: string): Promise<ProfileBackup> {
+  const profile = await getProfile(profileId)
+  if (!profile) throw new Error('profile not found')
+
+  const progressRows = await queryAll<{ module_id: string; status: string; mastery_score: number | null; updated_at: string }>(
+    'SELECT module_id, status, mastery_score, updated_at FROM progress WHERE profile_id = ?',
+    [profileId]
+  )
+  const quizAttemptRows = await queryAll<{ module_id: string; score: number; answers: string; created_at: string }>(
+    'SELECT module_id, score, answers, created_at FROM quiz_attempt WHERE profile_id = ?',
+    [profileId]
+  )
+  const reviewStateRows = await queryAll<{
+    item_id: string
+    item_type: string
+    ease_factor: number
+    interval_days: number
+    repetitions: number
+    due_at: string
+  }>('SELECT item_id, item_type, ease_factor, interval_days, repetitions, due_at FROM review_state WHERE profile_id = ?', [profileId])
+  const checkpointRows = await queryAll<{ checkpoint_id: string; artifact_url: string; self_rubric: string; status: string; created_at: string }>(
+    'SELECT checkpoint_id, artifact_url, self_rubric, status, created_at FROM checkpoint_submission WHERE profile_id = ?',
+    [profileId]
+  )
+
+  const progress: BackupProgressRow[] = progressRows.map((r) => ({
+    moduleId: r.module_id,
+    status: r.status,
+    masteryScore: r.mastery_score,
+    updatedAt: r.updated_at,
+  }))
+  const quizAttempts: BackupQuizAttempt[] = quizAttemptRows.map((r) => ({
+    moduleId: r.module_id,
+    score: r.score,
+    answers: JSON.parse(r.answers),
+    createdAt: r.created_at,
+  }))
+  const reviewStates: BackupReviewState[] = reviewStateRows.map((r) => ({
+    itemId: r.item_id,
+    itemType: r.item_type,
+    easeFactor: r.ease_factor,
+    intervalDays: r.interval_days,
+    repetitions: r.repetitions,
+    dueAt: r.due_at,
+  }))
+  const checkpointSubmissions: BackupCheckpointSubmission[] = checkpointRows.map((r) => ({
+    checkpointId: r.checkpoint_id,
+    artifactUrl: r.artifact_url,
+    selfRubric: JSON.parse(r.self_rubric),
+    status: r.status,
+    createdAt: r.created_at,
+  }))
+
+  return {
+    format: BACKUP_FORMAT,
+    version: BACKUP_VERSION,
+    exportedAt: nowIso(),
+    profile: { name: profile.name, avatar: profile.avatar },
+    progress,
+    quizAttempts,
+    reviewStates,
+    checkpointSubmissions,
+  }
+}
+
+/**
+ * Restores a validated backup as a brand-new profile (fresh id — never
+ * reuses one from the backup file, which could collide with an id already
+ * on this device). Caller passes an already-validated backup (see
+ * @the-manual/core's validateBackup) — this never re-validates, matching
+ * the rest of this file's "callers decide what's a real request" pattern.
+ */
+export async function importProfileData(backup: ProfileBackup): Promise<Profile> {
+  const profile = await createProfile(backup.profile.name, backup.profile.avatar)
+  const db = await getDb()
+
+  for (const p of backup.progress) {
+    await db.run('INSERT INTO progress (id, profile_id, module_id, status, mastery_score, updated_at) VALUES (?, ?, ?, ?, ?, ?)', [
+      newId(),
+      profile.id,
+      p.moduleId,
+      p.status,
+      p.masteryScore,
+      p.updatedAt,
+    ])
+  }
+  for (const q of backup.quizAttempts) {
+    await db.run('INSERT INTO quiz_attempt (id, profile_id, module_id, score, answers, created_at) VALUES (?, ?, ?, ?, ?, ?)', [
+      newId(),
+      profile.id,
+      q.moduleId,
+      q.score,
+      JSON.stringify(q.answers ?? {}),
+      q.createdAt,
+    ])
+  }
+  for (const r of backup.reviewStates) {
+    await db.run(
+      'INSERT INTO review_state (id, profile_id, item_id, item_type, ease_factor, interval_days, repetitions, due_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [newId(), profile.id, r.itemId, r.itemType, r.easeFactor, r.intervalDays, r.repetitions, r.dueAt]
+    )
+  }
+  for (const c of backup.checkpointSubmissions) {
+    await db.run(
+      'INSERT INTO checkpoint_submission (id, profile_id, checkpoint_id, artifact_url, self_rubric, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [newId(), profile.id, c.checkpointId, c.artifactUrl, JSON.stringify(c.selfRubric), c.status, c.createdAt]
+    )
+  }
+
+  return profile
 }

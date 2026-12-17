@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { isAdultContentTier } from '@the-manual/core'
 import { getAllLessonParams, getLesson } from '@/lib/content'
 import { getQuizQuestions } from '@/lib/quizzes'
 import { getSupplementaryConcepts } from '@/lib/supplementary'
@@ -8,6 +9,7 @@ import { QuizRunner } from '@/components/QuizRunner'
 import { SupplementaryPanel } from '@/components/SupplementaryPanel'
 import { SupplementaryGate } from '@/components/SupplementaryGate'
 import { RequireProfile } from '@/components/RequireProfile'
+import { AdultContentNotice } from '@/components/AdultContentNotice'
 
 // One statically generated page per lesson (all content baked in at build
 // time, quiz questions included) — this is what lets a lesson be fully
@@ -39,6 +41,8 @@ export default async function LessonPage(
           Tier {tier} · ~{lesson.estimatedHours}h
         </p>
       </header>
+
+      {isAdultContentTier(params.trackId, tier) && <AdultContentNotice />}
 
       <article
         className="prose prose-neutral dark:prose-invert max-w-none prose-pre:bg-neutral-100 dark:prose-pre:bg-neutral-900"

@@ -1,10 +1,11 @@
-import { getTrackName } from '@the-manual/core'
+import { getTrackName, isAdultContentTier } from '@the-manual/core'
 import { getLesson } from '../lib/content'
 import { getQuizQuestions } from '../lib/quizzes'
 import { getSupplementaryConcepts } from '../lib/supplementary'
 import { QuizRunner } from '../components/QuizRunner'
 import { SupplementaryGate } from '../components/SupplementaryGate'
 import { SupplementaryPanel } from '../components/SupplementaryPanel'
+import { AdultContentNotice } from '../components/AdultContentNotice'
 import { navigate } from '../router'
 import type { Profile } from '../db/repository'
 
@@ -33,6 +34,8 @@ export function LessonPage({ profile, trackId, tier, slug }: { profile: Profile;
           Tier {tier} · ~{lesson.estimatedHours}h
         </p>
       </header>
+
+      {isAdultContentTier(trackId, tier) && <AdultContentNotice />}
 
       <article
         className="prose prose-neutral dark:prose-invert max-w-none prose-pre:bg-neutral-100 dark:prose-pre:bg-neutral-900"
