@@ -16,6 +16,9 @@ export function Nav({ profile }: { profile: Profile | null }) {
             <button onClick={() => navigate('/review')} className="text-neutral-500 hover:underline">
               Review
             </button>
+            <button onClick={() => navigate('/resources')} className="text-neutral-500 hover:underline">
+              Resources
+            </button>
             <span>{profile.name}</span>
             <button onClick={() => navigate('/profiles')} className="text-neutral-500 underline">
               Switch profile

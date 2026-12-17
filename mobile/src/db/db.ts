@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core'
 import { CapacitorSQLite, SQLiteConnection, type SQLiteDBConnection } from '@capacitor-community/sqlite'
 import { SCHEMA_SQL } from './schema'
 
@@ -12,10 +13,19 @@ let dbPromise: Promise<SQLiteDBConnection> | null = null
  * `prisma db push` + `docker-entrypoint.sh` seed step always being safe to
  * re-run. No migration framework: the schema only ever grows additively for
  * now, matching this fork's v1 scope (see MASTERFILE.md §3.6.5).
+ *
+ * On the real Android target this plugin talks to native SQLite directly —
+ * nothing below runs. `initWebStore()` only matters for the `web` platform
+ * (a plain desktop browser, e.g. `vite dev` or this environment's own
+ * Playwright checks, where jeep-sqlite/sql.js stand in for the native
+ * layer) — this is a dev/test convenience, never how the shipped app runs.
  */
 export async function getDb(): Promise<SQLiteDBConnection> {
   if (!dbPromise) {
     dbPromise = (async () => {
+      if (Capacitor.getPlatform() === 'web') {
+        await sqlite.initWebStore()
+      }
       const db = await sqlite.createConnection(DB_NAME, false, 'no-encryption', 1, false)
       await db.open()
       await db.execute('PRAGMA foreign_keys = ON;')

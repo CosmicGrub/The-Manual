@@ -8,6 +8,9 @@ import { DashboardPage } from './pages/DashboardPage'
 import { TrackPage } from './pages/TrackPage'
 import { LessonPage } from './pages/LessonPage'
 import { ReviewPage } from './pages/ReviewPage'
+import { CheckpointPage } from './pages/CheckpointPage'
+import { ResourcesPage } from './pages/ResourcesPage'
+import { FoundationsPage } from './pages/FoundationsPage'
 
 export function App() {
   const path = useHashPath()
@@ -52,6 +55,16 @@ function Route({ path, profile, onProfileSelected }: { path: string[]; profile: 
 
   if (path[0] === 'review') {
     return <ReviewPage profile={profile} />
+  }
+  if (path[0] === 'resources') {
+    return <ResourcesPage initialTrackId={path[1]} />
+  }
+  if (path[0] === 'checkpoints' && path[1] && path[2] !== undefined) {
+    const checkpointId = `${path[1]}/tier-${path[2]}/checkpoint`
+    return <CheckpointPage profile={profile} checkpointId={checkpointId} />
+  }
+  if (path[0] === 'tracks' && path[1] && path[2] === 'foundations') {
+    return <FoundationsPage trackId={path[1]} />
   }
   if (path[0] === 'tracks' && path[1] && path[2] === undefined) {
     return <TrackPage trackId={path[1]} />

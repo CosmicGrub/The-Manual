@@ -3,6 +3,7 @@ import { TRACKS, getTrackName, suggestedNextForTrack, type SuggestedNext } from 
 import { getProgress } from '../db/repository'
 import { getLessonsByTrack } from '../lib/content'
 import { SkillTree, type TrackSummary } from '../components/SkillTree'
+import { SupplementaryToggle } from '../components/SupplementaryToggle'
 import { navigate } from '../router'
 import type { Profile } from '../db/repository'
 
@@ -77,6 +78,13 @@ export function DashboardPage({ profile }: { profile: Profile }) {
         <button onClick={() => navigate('/review')} className="inline-block px-4 py-2 rounded-md bg-neutral-900 text-white">
           Go to today's spaced-repetition review
         </button>
+        <button onClick={() => navigate('/resources')} className="inline-block px-4 py-2 rounded-md border border-neutral-300 dark:border-neutral-700">
+          Browse the resource library
+        </button>
+      </div>
+
+      <div className="border-t border-neutral-200 dark:border-neutral-800 pt-4">
+        <SupplementaryToggle />
       </div>
     </main>
   )

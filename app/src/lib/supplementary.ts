@@ -8,34 +8,16 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { getLessonsByTrack } from '@/lib/content'
+import type { SupplementaryConcept, SupplementaryLessonGroup } from '@the-manual/core'
+
+export type { SupplementaryResource, SupplementaryConcept, SupplementaryLessonGroup } from '@the-manual/core'
 
 const CONTENT_ROOT = path.join(process.cwd(), '..', 'content')
-
-export type SupplementaryResource = {
-  title: string
-  url: string
-  source: string
-}
-
-export type SupplementaryConcept = {
-  id: string
-  title: string
-  domain: 'math' | 'science' | 'history'
-  explainer: string
-  resources: SupplementaryResource[]
-}
 
 export function getSupplementaryConcepts(trackId: string, tier: number, slug: string): SupplementaryConcept[] {
   const filePath = path.join(CONTENT_ROOT, trackId, `tier-${tier}`, `${slug}.supplementary.json`)
   if (!fs.existsSync(filePath)) return []
   return JSON.parse(fs.readFileSync(filePath, 'utf-8')) as SupplementaryConcept[]
-}
-
-export type SupplementaryLessonGroup = {
-  tier: number
-  slug: string
-  lessonTitle: string
-  concepts: SupplementaryConcept[]
 }
 
 /**

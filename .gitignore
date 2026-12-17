@@ -57,6 +57,12 @@ mobile/dist/
 mobile/android/
 mobile/ios/
 
+# jeep-sqlite's sql.js WASM binary — only needed for the web/browser SQLite
+# shim used in local dev/testing (src/main.tsx, db/db.ts); the real Android
+# app never touches it (native SQLite is used directly there). Regenerate
+# with: cp node_modules/sql.js/dist/sql-wasm.wasm mobile/public/assets/
+mobile/public/assets/sql-wasm.wasm
+
 # NEVER commit the release-signing keystore or its password — this is the
 # key that proves future updates to the sideloaded app actually come from
 # the same source. Losing it isn't catastrophic (reinstall instead of

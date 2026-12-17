@@ -12,6 +12,9 @@ export default defineConfig({
     alias: {
       '#content/lessons.json': path.resolve(__dirname, '.velite/lessons.json'),
       '#content/quizzes.json': path.resolve(__dirname, '.velite/quizzes.json'),
+      '#content/checkpoints.json': path.resolve(__dirname, '.velite/checkpoints.json'),
+      '#content/resources.json': path.resolve(__dirname, '.velite/resources.json'),
+      '#content/supplementary.json': path.resolve(__dirname, '.velite/supplementary.json'),
     },
   },
 })
