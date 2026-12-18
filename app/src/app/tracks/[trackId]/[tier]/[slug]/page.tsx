@@ -46,7 +46,7 @@ export default async function LessonPage(
 
       <article
         className="prose prose-neutral dark:prose-invert max-w-none prose-pre:bg-neutral-100 dark:prose-pre:bg-neutral-900"
-        dangerouslySetInnerHTML={{ __html: lesson.body }}
+        dangerouslySetInnerHTML={{ __html: lesson.body ?? '' }}
       />
 
       <RequireProfile>

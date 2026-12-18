@@ -1,5 +1,6 @@
+import { useEffect, useState } from 'react'
 import { getTrackName, isAdultContentTier } from '@the-manual/core'
-import { getLesson } from '../lib/content'
+import { getLesson, getLessonBody } from '../lib/content'
 import { getQuizQuestions } from '../lib/quizzes'
 import { getSupplementaryConcepts } from '../lib/supplementary'
 import { QuizRunner } from '../components/QuizRunner'
@@ -11,6 +12,12 @@ import type { Profile } from '../db/repository'
 
 export function LessonPage({ profile, trackId, tier, slug }: { profile: Profile; trackId: string; tier: number; slug: string }) {
   const lesson = getLesson(trackId, tier, slug)
+  const [body, setBody] = useState<string | null>(null)
+
+  useEffect(() => {
+    setBody(null)
+    if (lesson) getLessonBody(lesson.moduleId).then(setBody)
+  }, [lesson?.moduleId])
 
   if (!lesson) {
     return (
@@ -37,10 +44,14 @@ export function LessonPage({ profile, trackId, tier, slug }: { profile: Profile;
 
       {isAdultContentTier(trackId, tier) && <AdultContentNotice />}
 
-      <article
-        className="prose prose-neutral dark:prose-invert max-w-none prose-pre:bg-neutral-100 dark:prose-pre:bg-neutral-900"
-        dangerouslySetInnerHTML={{ __html: lesson.body }}
-      />
+      {body === null ? (
+        <p className="text-sm text-neutral-500">Loading lesson…</p>
+      ) : (
+        <article
+          className="prose prose-neutral dark:prose-invert max-w-none prose-pre:bg-neutral-100 dark:prose-pre:bg-neutral-900"
+          dangerouslySetInnerHTML={{ __html: body }}
+        />
+      )}
 
       <SupplementaryGate profileId={profile.id} moduleId={lesson.moduleId} concepts={supplementaryConcepts} />
 

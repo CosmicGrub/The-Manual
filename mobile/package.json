@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "velite build && node scripts/gen-quiz-index.mjs && node scripts/gen-supplementary-index.mjs && tsx scripts/gen-curriculum-docs-index.ts && vite build",
+    "build": "velite build && node scripts/gen-lesson-indexes.mjs && node scripts/gen-quiz-index.mjs && node scripts/gen-supplementary-index.mjs && tsx scripts/gen-curriculum-docs-index.ts && vite build",
     "cap:sync": "npx cap sync android",
     "cap:open": "npx cap open android"
   },
