@@ -1312,3 +1312,11 @@ Everything else checked out against real GHC output on the first pass: the curry
 
 **Result:** All four user-confirmed gaps closed. Both forks typecheck and build clean; every new feature verified live (not read-reviewed) via Playwright against a real running server (PC) and the established web-SQLite-shim pattern (mobile). Updates MASTERFILE.md §3.6.5, both canonical diagrams' source doc, this entry.
 
+## [0.88.1] — 2026-12-18 — Mobile APK rebuilt to ship [0.88.0]'s features, same signing key
+
+**Context:** [0.88.0]'s backup/export, profile deletion, crash resilience, onboarding, and adult-content signal landed in `mobile/`'s source but were never built into an installable APK — the last delivered APK was still the [0.87.0]-era build. Done under the user's standing authorization to keep working while they stepped away.
+
+**Done:** `mobile/` rebuilt (`npm run build` → `cap sync android` → `assembleRelease` → `zipalign` → `apksigner sign`), reusing the **existing** `mobile/release-signing/the-manual-release.keystore` (alias `the-manual`) rather than generating a new one. `apksigner verify --print-certs` confirms the same signer (`CN=The Manual, OU=Self-Hosted Curriculum App, O=The Manual`, SHA-256 `1040b92c…07613`) as the [0.87.0] build, so this installs **in place** over any existing sideload — no uninstall, no data loss. `AndroidManifest.xml` reconfirmed to still carry zero `INTERNET`/network permission (`aapt dump badging`: only `USE_BIOMETRIC`, `USE_FINGERPRINT`, and the standard `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`).
+
+**Result:** Updated signed APK delivered to the user as an in-place update; the keystore itself wasn't redelivered since it's unchanged. No source changes — this is a rebuild of already-committed [0.88.0] code into a new binary artifact. Updates this entry only.
+
