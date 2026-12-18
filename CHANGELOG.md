@@ -1335,3 +1335,5 @@ Everything else checked out against real GHC output on the first pass: the curry
 
 **Result:** `mobile/`'s initial JS payload: **262.85KB (80.10KB gzipped)** — down from 7.38MB (2.41MB gzipped), a ~30x reduction in what a cold app launch has to parse before showing the dashboard. Lesson content now loads in track-sized (~500-700KB) increments on demand instead of one 7MB-class blob on every page. No GitHub CI, open PRs, or open issues exist for this repo (checked via `gh api`) — this entry's fixes came entirely from this session's own build/typecheck/live-verification pass. Updates MASTERFILE.md §3.6.5, this entry.
 
+**APK redelivered same day:** rebuilt and re-signed with the same release keystore (`apksigner verify --print-certs` confirmed the identical signer, SHA-256 `1040b92c…07613`) — another genuine in-place update, no uninstall needed. `aapt dump badging` reconfirmed zero network-capable permissions.
+
