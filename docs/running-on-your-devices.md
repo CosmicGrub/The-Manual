@@ -2,8 +2,8 @@
 
 This repo is two forks of the same app (see MASTERFILE.md §3.6.5) — pick whichever fits a device, or run both:
 
-- **`app/` (PC/LAN fork)** — a real server, run on one PC. Your other devices reach it over Wi-Fi in a browser or install it as a PWA. §1-4 below cover this.
-- **`mobile/` (standalone Android fork)** — a genuinely offline Android app with its own on-device database. No PC, no network, no account — install the APK and it works on its own. §5 below covers this.
+- **`app/` (PC/LAN fork)** — a real server, run on one PC (Windows, macOS, or any Linux distro). Your other devices — Android, iPhone, iPad — reach it over Wi-Fi in a browser or install it as a PWA. §1-4 below cover this.
+- **`mobile/` (standalone Android fork)** — a genuinely offline Android app with its own on-device database. No PC, no network, no account — install the APK and it works on its own. §5 below covers this. There's no iOS equivalent yet — see §3b for why, and for the PWA path that covers iPhone/iPad in the meantime.
 
 Both forks are local-first, single-learner (or single-household) apps — there's no cloud server either way, and no accounts: you pick or create a named local profile on first launch, the same as a shared game console's local profiles. A profile's progress is NOT automatically shared between the two forks — if you use both, carry progress over with the backup/export feature (§6).
 
@@ -16,9 +16,16 @@ Docker sidesteps "which Linux distro" entirely — whatever the host, the contai
 1. Install Docker:
    - **Windows / macOS:** [Docker Desktop](https://www.docker.com/products/docker-desktop/). On Windows, Docker Desktop uses WSL2 automatically — accept the prompt to enable it if asked.
    - **Linux (any distro):** [Docker Engine](https://docs.docker.com/engine/install/) — the install page has exact commands per distro (Ubuntu/Debian via apt, Fedora via dnf, Arch via pacman, etc.).
-2. From the repo root, create a `.env` file with a real auth secret (`docker compose` reads this automatically — never reuse the same value across deployments):
+2. From the repo root, create a `.env` file with a real auth secret (`docker compose` reads this automatically — never reuse the same value across deployments). `openssl` isn't available on native Windows without WSL2/Git Bash, so use whichever matches your shell:
    ```bash
+   # macOS / Linux / WSL2 / Git Bash
    echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" > .env
+   ```
+   ```powershell
+   # Windows PowerShell (no WSL needed)
+   $bytes = New-Object byte[] 32
+   [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+   "BETTER_AUTH_SECRET=$([Convert]::ToBase64String($bytes))" | Out-File -Encoding ascii .env
    ```
 3. Start it:
    ```bash
@@ -45,7 +52,7 @@ Then, from `app/`:
 cd app
 cp .env.example .env
 # Replace the BETTER_AUTH_SECRET placeholder .env.example left in .env —
-# never ship the placeholder value:
+# never ship the placeholder value. macOS/Linux/WSL2/Git Bash:
 sed -i.bak "s#replace-with-a-real-openssl-rand--base64-32-secret#$(openssl rand -base64 32)#" .env && rm .env.bak
 npm install
 npm run build        # compiles content/ via Velite, then builds Next.js
@@ -54,13 +61,23 @@ npm run db:seed
 npm start             # binds 0.0.0.0:3000 — reachable from other devices on your network
 ```
 
+On native Windows PowerShell (no WSL/Git Bash, where `sed` and `openssl` aren't available), replace that one secret-generation line with:
+```powershell
+Copy-Item .env.example .env
+$bytes = New-Object byte[] 32
+[System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+$secret = [Convert]::ToBase64String($bytes)
+(Get-Content .env) -replace 'replace-with-a-real-openssl-rand--base64-32-secret', $secret | Set-Content .env
+```
+Then run `npm install`, `npm run build`, `npx prisma db push`, `npm run db:seed`, `npm start` the same as above — those are plain `npm`/`npx` commands and work identically in PowerShell.
+
 (`npm run dev` also binds `0.0.0.0` for the same reason, if you're actively editing content/code rather than running a built copy. Use `npm run dev:local-only` if you specifically want it unreachable from other devices.)
 
 **Pick or create a profile right in the app** — no account, no password. The first visit lands on a profile picker; click "+ Add a profile," give it a name, and you're in. Add one for everyone in the household who should have their own tracked progress — each profile's progress is fully separate, the same as a shared game console's local profiles. (The old admin-provisioned `npm run create-user` email/password flow still exists but is unused by default — see MASTERFILE.md §3.6.4.)
 
-## 2. Reach it from your Galaxy Z Fold 5 / Galaxy Tab S9 FE
+## 2. Reach it from another device — Galaxy Z Fold 5 / Galaxy Tab S9 FE, any other Android, or an iPhone/iPad
 
-Both devices need to be on the **same Wi-Fi network** as the PC.
+Every device needs to be on the **same Wi-Fi network** as the PC.
 
 1. Find the PC's LAN IP address:
 
@@ -71,22 +88,38 @@ Both devices need to be on the **same Wi-Fi network** as the PC.
    | Linux | `hostname -I` or `ip addr show` |
 
 2. If a firewall prompt appears the first time the server starts (Windows Defender Firewall, macOS's firewall), **allow** the connection — that prompt is the OS asking whether Node/Docker may accept incoming network requests, which is exactly what you want here.
-3. On the Z Fold 5 or Tab S9 FE, open Chrome and go to `http://<that-IP>:3000` (e.g. `http://192.168.1.23:3000`).
+3. On an Android device, open Chrome and go to `http://<that-IP>:3000` (e.g. `http://192.168.1.23:3000`). On an iPhone/iPad, open **Safari** (not Chrome — see §3b below for why it has to be Safari) and go to the same address.
 
-## 3. Install the PC fork as a PWA on Android
+## 3. Install the PC fork as a PWA
 
-Once the page loads in Chrome on either device:
+### 3a. On Android
+
+Once the page loads in Chrome:
 
 - Tap the Chrome menu (⋮) → **Install app** (or **Add to Home screen** on older Chrome versions).
 - It installs with its own icon and opens in a standalone window (no address bar), per the manifest in `app/public/manifest.json`.
 - The layout is responsive and safe-area-aware (`app/src/app/layout.tsx`) specifically so it works whether the **Z Fold 5 is folded** (phone-width) or **unfolded** (tablet-width, where the layout gets more breathing room), and on the **Tab S9 FE's** larger fixed screen — nothing assumes one fixed width.
 - The service worker (`app/public/sw.js`) precaches the **entire written curriculum** — every track page and every lesson (quiz included), not just the app shell — per the standing offline-first rule in MASTERFILE.md §3.8. Once you've opened the app online at least once (so the first precache can run), every lesson you've had built works fully with no connection at all: reading it, taking its quiz, marking it complete. Quiz attempts and progress writes made offline are queued locally and sync automatically the moment you're back online — nothing is lost to a dropped connection. The dashboard and `/review` page (which reflect live, per-moment state) show your last-synced snapshot when offline and refresh the instant you're reconnected.
 
-## 4. The HTTPS caveat (read this if "Install app" doesn't show up)
+### 3b. On iOS / iPadOS
 
-Browsers restrict full PWA install behavior to "secure contexts": `https://` or `http://localhost`. Your PC's LAN IP (`http://192.168.1.23:3000`) is neither. In practice, Chrome on Android is lenient about this for private/local addresses and installability usually still works — but if it doesn't:
+This is the path for iPhone/iPad until a real sideloadable native build is possible — that needs a Mac, Xcode, and an Apple Developer account, none of which this project currently has, so a PWA is the genuine, fully-functional interim answer, not a stripped-down fallback.
 
-- **Simplest fix — skip installing:** just use it as a normal browser tab at that URL. Everything works identically; you only lose the standalone app icon/window chrome, not any functionality.
+**It must be Safari.** Chrome, Firefox, Edge, etc. on iOS are all required by Apple to use Safari's own WebKit engine, but only Safari itself exposes "Add to Home Screen" as a real app install (the others just bookmark the page). There's no "Install app" button or prompt like Chrome's — it's a manual, deliberate step:
+
+1. With the page open in Safari, tap the **Share** icon (the square with an upward arrow) in the toolbar.
+2. Scroll down and tap **Add to Home Screen**.
+3. Confirm the name (defaults to "The Manual") and tap **Add**.
+4. It now has its own icon (a real icon, not a page screenshot — see `app/src/app/layout.tsx`'s `apple-touch-icon`) and opens full-screen with no Safari address bar, the same standalone feel as the Android install.
+5. **Launch it from this new Home Screen icon, not from a Safari tab**, every time — this matters more on iOS than Android: Safari enforces a 7-day data-eviction policy on regular browser tabs (which would eventually wipe the offline cache and any locally-queued progress writes), but Apple explicitly exempts apps added to the Home Screen from that policy, so staying in the installed app rather than a Safari tab is what keeps your offline data around.
+
+**One real iOS-specific limitation, stated plainly:** the layout, the install itself, and the offline write-queue (`app/src/lib/offlineOutbox.ts`, plain IndexedDB — no secure-context requirement) all work over a plain `http://<LAN-IP>` address exactly like Android. The service worker that precaches lesson content for full offline reading does not — iOS Safari does not extend Chrome's leniency about private LAN addresses counting as a "secure context," so `navigator.serviceWorker` registration silently fails over `http://192.168.x.x` on iOS even though the exact same address works for this on Android. In practice this means: without HTTPS, the iOS install still works as everything-online, syncs offline writes once you're back on Wi-Fi, but won't have lessons available with literally no signal. See §4 below — the "proper fix" (mkcert) is what actually enables full offline reading on iOS, not just polish.
+
+## 4. The HTTPS caveat (read this if "Install app" doesn't show up, or offline reading doesn't work on iOS)
+
+Browsers restrict full PWA install behavior — and, separately, service worker registration — to "secure contexts": `https://` or `http://localhost`. Your PC's LAN IP (`http://192.168.1.23:3000`) is neither. **Chrome on Android** is lenient about this for private/local addresses, and both installing and full offline caching usually work anyway. **Safari on iOS is not lenient** — installing to the Home Screen still works either way (§3b), but the service worker that enables fully-offline lesson reading will not register without real HTTPS. If Android installability doesn't work, or you want full offline support on iOS:
+
+- **Simplest fix — skip installing:** just use it as a normal browser tab at that URL. Everything works identically except full offline lesson reading, not any other functionality.
 - **Proper fix — get a trusted local HTTPS cert:** use [mkcert](https://github.com/FiloSottile/mkcert) to generate a certificate for your PC's hostname or IP, then run Next.js with it:
   ```bash
   mkcert -install
@@ -147,5 +180,7 @@ Both forks share the same backup format (`packages/core/src/backup.ts`) — a po
 | Galaxy Z Fold 5 | Chrome over LAN, installable as PWA (`app/`), responsive folded/unfolded — or a sideloaded standalone APK (`mobile/`) | ✅ |
 | Galaxy Tab S9 FE | Chrome over LAN, installable as PWA (`app/`) — or a sideloaded standalone APK (`mobile/`) | ✅ |
 | Any other Android device | Sideloaded standalone APK (`mobile/`), fully offline, no PC required | ✅ |
+| iPhone | Safari over LAN, installable as PWA (`app/`, §3b) — full offline lesson reading needs the mkcert HTTPS step (§4), everything else works without it | ✅ (PWA; no standalone APK-equivalent yet — needs a Mac/Xcode) |
+| iPad | Safari over LAN, installable as PWA (`app/`, §3b), responsive layout | ✅ (PWA; no standalone APK-equivalent yet — needs a Mac/Xcode) |
 
 See MASTERFILE.md §3.6 for what's still phase-2 (multi-user auth on the PC fork, a real hosted deployment instead of LAN-only, etc.) — this setup is single-learner (or single-household), local-first, by design on both forks.

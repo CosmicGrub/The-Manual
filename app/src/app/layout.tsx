@@ -9,10 +9,29 @@ export const metadata: Metadata = {
   title: 'The Manual',
   description: 'A self-taught, multi-tier coding, hardware, and AI curriculum.',
   manifest: '/manifest.json',
+  // iOS Safari ignores manifest.json's icons entirely for "Add to Home
+  // Screen" — it only ever reads an `apple-touch-icon` link, and only as a
+  // raster PNG (the SVGs in manifest.json work for Android/desktop Chrome,
+  // not here). Without this, iOS falls back to an ugly auto-generated
+  // screenshot thumbnail instead of a real icon. 180x180 is the single
+  // modern size Apple recommends (iOS scales it down for older devices).
+  icons: {
+    apple: '/icons/apple-touch-icon.png',
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
     title: 'The Manual',
+  },
+  // Next 16's `appleWebApp.capable` only emits the modern unprefixed
+  // `mobile-web-app-capable` tag — correct for current iOS (Apple's own docs
+  // say the classic prefixed tag has been optional since iOS 11.3, and
+  // unnecessary at all since iOS 26, since `display: standalone` in
+  // manifest.json already covers it), but older iOS releases only ever
+  // recognized the `apple-` prefixed form. Adding it directly costs nothing
+  // and protects anyone not on the newest iOS.
+  other: {
+    'apple-mobile-web-app-capable': 'yes',
   },
 }
 
