@@ -12,9 +12,11 @@ along with the PC it had been saved to — the only durable copy lived there,
 nowhere else, so once that machine was gone the key was gone. A brand new
 keystore was generated (new password, same `the-manual` alias and DN) and
 every release from this date forward is signed with it. The old key material
-is kept at `old-key-2026-12-17/` in this directory purely as a record that it
-existed and is now dead — it cannot sign an update to an app already
-installed with the new key, and vice versa. **Because the signer changed,
+was kept at `old-key-2026-12-17/` for a few hours as a dead record, then
+deleted once the export/uninstall/reinstall/import migration above was
+confirmed working on the user's own device — it can't sign an update to an
+app already installed with the new key, and vice versa, so there was nothing
+left to recover it for. **Because the signer changed,
 this is NOT an in-place update**: Android refuses to install an APK signed
 with a different key over an app already installed with the old one. Export
 every profile first (Profiles page → "Manage profiles (export / delete)" →
