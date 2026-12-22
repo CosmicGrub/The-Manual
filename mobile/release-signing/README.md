@@ -7,6 +7,25 @@ you directly (see the session that built them) and you're responsible for
 keeping your own copy somewhere safe (a password manager, an encrypted
 backup — not this repo).
 
+**Key rotated 2026-12-22.** The original key (generated 2026-12-17) was lost
+along with the PC it had been saved to — the only durable copy lived there,
+nowhere else, so once that machine was gone the key was gone. A brand new
+keystore was generated (new password, same `the-manual` alias and DN) and
+every release from this date forward is signed with it. The old key material
+is kept at `old-key-2026-12-17/` in this directory purely as a record that it
+existed and is now dead — it cannot sign an update to an app already
+installed with the new key, and vice versa. **Because the signer changed,
+this is NOT an in-place update**: Android refuses to install an APK signed
+with a different key over an app already installed with the old one. Export
+every profile first (Profiles page → "Manage profiles (export / delete)" →
+Export, per profile) before uninstalling the old sideloaded app, then install
+this new APK and re-import each profile from its exported file — don't
+uninstall first and export after, the data would already be gone. This is
+exactly the scenario this file warned about above: **save this new keystore
+and its password somewhere durable now** (a password manager or encrypted
+backup, not just this container, which is ephemeral and will eventually be
+reclaimed) so this doesn't repeat.
+
 **Why it matters:** Android only accepts an update to an already-installed
 app if the new APK is signed by the *same* key as the one already on the
 device. Lose the keystore and a future rebuild can't update the app in
