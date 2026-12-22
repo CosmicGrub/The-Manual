@@ -47,8 +47,14 @@ export function LessonPage({ profile, trackId, tier, slug }: { profile: Profile;
       {body === null ? (
         <p className="text-sm text-neutral-500">Loading lesson…</p>
       ) : (
+        // prose-pre:text-neutral-800: matches app/'s identical fix — Tailwind
+        // Typography's default light `pre` text color pairs with its own
+        // default dark `pre` background, but the light-mode bg override above
+        // had no matching text-color override, leaving 1.15:1-contrast code
+        // blocks (WCAG AA needs 4.5:1). Found via Lighthouse on app/; the
+        // same unstyled HTML renders here too. See MASTERFILE.md §3.6.5.
         <article
-          className="prose prose-neutral dark:prose-invert max-w-none prose-pre:bg-neutral-100 dark:prose-pre:bg-neutral-900"
+          className="prose prose-neutral dark:prose-invert max-w-none prose-pre:bg-neutral-100 dark:prose-pre:bg-neutral-900 prose-pre:text-neutral-800 dark:prose-pre:text-neutral-200"
           dangerouslySetInnerHTML={{ __html: body }}
         />
       )}

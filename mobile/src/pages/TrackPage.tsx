@@ -35,16 +35,20 @@ export function TrackPage({ trackId }: { trackId: string }) {
               <h2 className="text-lg font-medium">
                 Tier {tier}: {TIER_LABELS[tier]}
               </h2>
+              {/* min-h-11: plain underlined text-sm has only a ~20px tap
+                  height — under the 44pt/48dp touch-target minimum, and
+                  these two sit close together inline, easy to mis-tap on a
+                  phone. Found via Playwright device testing. */}
               <div className="flex gap-3 text-sm">
                 <button
                   onClick={() => navigate(`/checkpoints/${trackId}/${tier}`)}
-                  className="underline text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100"
+                  className="underline text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100 min-h-11 flex items-center"
                 >
                   Checkpoint
                 </button>
                 <button
                   onClick={() => navigate(`/resources/${trackId}`)}
-                  className="underline text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100"
+                  className="underline text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100 min-h-11 flex items-center"
                 >
                   Resources
                 </button>

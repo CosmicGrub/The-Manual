@@ -44,8 +44,19 @@ export default async function LessonPage(
 
       {isAdultContentTier(params.trackId, tier) && <AdultContentNotice />}
 
+      {/* prose-pre:text-neutral-800: Tailwind Typography's default `pre` text
+          color is a light shade (theme('colors.neutral.200'), ~#e5e5e5),
+          meant to pair with its own default dark `pre` background — but the
+          light-mode override above replaces that background with
+          neutral-100 (~#f5f5f5) without a matching text-color override,
+          leaving near-invisible light-gray-on-light-gray code blocks (1.15:1
+          contrast, WCAG AA requires 4.5:1). Found via Lighthouse's
+          color-contrast audit (MASTERFILE.md §3.6.5's device-compatibility
+          pass); dark:prose-pre:text-neutral-200 restates Typography's own
+          default explicitly rather than relying on it silently continuing
+          to apply once light mode has its own override. */}
       <article
-        className="prose prose-neutral dark:prose-invert max-w-none prose-pre:bg-neutral-100 dark:prose-pre:bg-neutral-900"
+        className="prose prose-neutral dark:prose-invert max-w-none prose-pre:bg-neutral-100 dark:prose-pre:bg-neutral-900 prose-pre:text-neutral-800 dark:prose-pre:text-neutral-200"
         dangerouslySetInnerHTML={{ __html: lesson.body ?? '' }}
       />
 

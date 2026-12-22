@@ -104,7 +104,11 @@ export function Dashboard({
         )}
 
         <div className="text-center">
-          <button onClick={dismissOnboarding} className="text-sm underline text-neutral-500">
+          {/* min-h-11 + inline-flex: plain underlined text-sm has only a
+              ~20px tap height — under the 44pt/48dp touch-target minimum.
+              inline-flex (not flex) keeps it inline so text-center above
+              still centers it. Found via Playwright device testing. */}
+          <button onClick={dismissOnboarding} className="text-sm underline text-neutral-500 min-h-11 inline-flex items-center">
             Skip the intro — go straight to my dashboard
           </button>
         </div>

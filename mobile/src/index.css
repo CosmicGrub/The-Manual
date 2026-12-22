@@ -4,4 +4,17 @@
 
 body {
   -webkit-tap-highlight-color: transparent;
+  /* Android 15+ (targetSdkVersion 36, see android/variables.gradle) forces
+   * edge-to-edge — the WebView draws full-screen under the status bar and
+   * gesture nav bar with no opt-out. Without this, the Nav header renders
+   * under the status bar (and, on the Galaxy Z Fold 5's narrow cover
+   * screen or in landscape, possibly under a side camera cutout too).
+   * index.html already sets viewport-fit=cover, which is what makes env()
+   * report real inset values instead of always 0. Capacitor 8's SystemBars
+   * plugin may also inject --safe-area-inset-* variables, but plain env()
+   * needs no plugin and is the documented WebView-level fallback. */
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
 }

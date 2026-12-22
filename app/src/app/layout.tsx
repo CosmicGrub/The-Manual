@@ -54,7 +54,21 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <body className="min-h-screen bg-white text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
-        <div className="max-w-5xl mx-auto p-4 sm:p-6" style={{ paddingLeft: 'max(1rem, env(safe-area-inset-left))', paddingRight: 'max(1rem, env(safe-area-inset-right))' }}>
+        {/* Left/right insets guard a landscape notch/camera cutout; top/bottom
+            guard a Dynamic Island or status bar (standalone PWA mode draws
+            full-screen under both, per viewportFit: 'cover' above) and a
+            home indicator / gesture bar at the bottom. All four fall back
+            to the existing p-4/sm:p-6 padding when env() reports 0, i.e.
+            every non-installed, non-notched case — nothing changes there. */}
+        <div
+          className="max-w-5xl mx-auto p-4 sm:p-6"
+          style={{
+            paddingLeft: 'max(1rem, env(safe-area-inset-left))',
+            paddingRight: 'max(1rem, env(safe-area-inset-right))',
+            paddingTop: 'max(1rem, env(safe-area-inset-top))',
+            paddingBottom: 'max(1rem, env(safe-area-inset-bottom))',
+          }}
+        >
           <ProfileBar />
           {children}
         </div>

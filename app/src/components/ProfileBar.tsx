@@ -27,12 +27,15 @@ export function ProfileBar() {
             aria-hidden="true"
           />
           <span>{profile.name}</span>
-          <a href="/profiles" className="underline">
+          {/* min-h-11 (44px): plain underlined text-sm has only a ~20px tap
+              height — under Apple HIG's 44pt and Material's 48dp minimum.
+              Found via Playwright device testing (MASTERFILE.md §3.6.5). */}
+          <a href="/profiles" className="underline min-h-11 flex items-center">
             Switch profile
           </a>
         </>
       ) : (
-        <a href="/profiles" className="underline">
+        <a href="/profiles" className="underline min-h-11 flex items-center">
           Choose a profile
         </a>
       )}
