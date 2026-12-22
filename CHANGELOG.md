@@ -1377,3 +1377,5 @@ Everything else checked out against real GHC output on the first pass: the curry
 
 **Result:** Both of the user's actual devices now render correctly with no horizontal overflow, proper safe-area clearance, comfortable touch targets on every page's persistent chrome, a real favicon, and readable code blocks in light mode — five genuine, previously-undetected bugs, not zero findings dressed up as thoroughness. Updates MASTERFILE.md §3.6.5, this entry.
 
+**APK redelivered same day:** rebuilt (`npm run build` → `cap sync android` → `assembleRelease` → `zipalign` → `apksigner sign`), reusing the existing release keystore. `apksigner verify --print-certs` confirms the identical signer (SHA-256 `1040b92c…07613`) — another genuine in-place update. `aapt dump badging` reconfirmed zero network-capable permissions. The build is reproducible: re-running zipalign+sign on the same unsigned APK a second time produced byte-identical output, confirmed via `sha256sum` before delivering.
+
