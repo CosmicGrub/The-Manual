@@ -1,0 +1,98 @@
+[
+  {
+    "id": "ai-ml-prompting/tier-4/ai-governance-ethics-and-risk-management/q1",
+    "type": "multiple_choice",
+    "prompt": "In the Dutch childcare benefits scandal, which specific governance failure let a discriminatory risk score turn into a full, irreversible financial clawback regardless of the actual discrepancy size?",
+    "choices": [
+      "A missing Map step, because the deployment context was never understood",
+      "A missing proportionality control -- the response's severity did not scale with the size of the actual discrepancy or the model's confidence",
+      "The model was never evaluated for accuracy at all",
+      "The system had no Intended Use section in any documentation"
+    ],
+    "correctIndex": 1
+  },
+  {
+    "id": "ai-ml-prompting/tier-4/ai-governance-ethics-and-risk-management/q2",
+    "type": "multiple_choice",
+    "prompt": "UNESCO's Recommendation on the Ethics of Artificial Intelligence (2021) structures its substance as values and principles. How many of each does it name?",
+    "choices": [
+      "4 values and 10 principles",
+      "10 values and 4 principles",
+      "5 values and 5 principles, matching the OECD AI Principles structure",
+      "A single unified list of 14 values with no values/principles distinction"
+    ],
+    "correctIndex": 0
+  },
+  {
+    "id": "ai-ml-prompting/tier-4/ai-governance-ethics-and-risk-management/q3",
+    "type": "multiple_choice",
+    "prompt": "Under the EU AI Act, what distinguishes a 'high-risk' system from an 'unacceptable risk' one?",
+    "choices": [
+      "High-risk systems are banned outright, like unacceptable-risk systems, but with a longer compliance deadline",
+      "Unacceptable-risk systems are banned outright with no compliance pathway; high-risk systems are legal but require documented risk management, data governance, logging, human oversight, and conformity assessment before market placement",
+      "There is no real distinction; both terms describe the same legal category under different names",
+      "High-risk only applies to systems built outside the EU"
+    ],
+    "correctIndex": 1
+  },
+  {
+    "id": "ai-ml-prompting/tier-4/ai-governance-ethics-and-risk-management/q4",
+    "type": "multiple_choice",
+    "prompt": "A benefits-eligibility risk-scoring system, like the one in the Dutch case study, would fall into which EU AI Act Annex III category?",
+    "choices": [
+      "Limited risk, because it only needs a transparency disclosure",
+      "Minimal risk, because benefits scoring is not explicitly named in the Act",
+      "High-risk, under 'access to essential public services'",
+      "Unacceptable risk, because all public-sector AI is banned"
+    ],
+    "correctIndex": 2
+  },
+  {
+    "id": "ai-ml-prompting/tier-4/ai-governance-ethics-and-risk-management/q5",
+    "type": "multiple_choice",
+    "prompt": "Which NIST AI RMF function is the one the Dutch scandal most clearly skipped -- the step that should have identified, before deployment, who is affected and what the actual costs and benefits at stake are?",
+    "choices": [
+      "Govern",
+      "Map",
+      "Measure",
+      "Manage"
+    ],
+    "correctIndex": 1
+  },
+  {
+    "id": "ai-ml-prompting/tier-4/ai-governance-ethics-and-risk-management/q6",
+    "type": "multiple_choice",
+    "prompt": "In the Mitchell et al. Model Card format, what is the purpose of the 'Caveats and Recommendations' section specifically, as distinct from 'Quantitative Analyses'?",
+    "choices": [
+      "It restates the same accuracy numbers already given in Quantitative Analyses, for redundancy",
+      "It explicitly names known gaps, groups missing from evaluation, and what a better future evaluation should cover -- admitting unresolved limitations rather than only reporting results",
+      "It lists the model's license and contact information",
+      "It is an optional section that most published model cards omit entirely"
+    ],
+    "correctIndex": 1
+  },
+  {
+    "id": "ai-ml-prompting/tier-4/ai-governance-ethics-and-risk-management/q7",
+    "type": "multiple_choice",
+    "prompt": "A Datasheet for Datasets and a Model Card document different things. Which statement correctly describes the difference?",
+    "choices": [
+      "A datasheet documents the training/evaluation dataset (motivation, composition, collection, uses, distribution, maintenance); a model card documents the model itself (intended use, factors, metrics, quantitative results) -- they are complementary, not interchangeable",
+      "They are two names for the exact same document format",
+      "A model card is only used for datasets, and a datasheet is only used for models",
+      "A datasheet replaces the need for a model card once both have been filled out"
+    ],
+    "correctIndex": 0
+  },
+  {
+    "id": "ai-ml-prompting/tier-4/ai-governance-ethics-and-risk-management/q8",
+    "type": "multiple_choice",
+    "prompt": "In a risk register entry built from this module, what makes a 'govern' field genuinely useful rather than a restatement of good intentions?",
+    "choices": [
+      "It lists the engineer who personally wrote the model's code",
+      "It names a specific role (not a specific person) with a concrete sign-off gate that actually blocks release until that role approves",
+      "It repeats the 'measure' field's threshold value a second time for emphasis",
+      "It states that the team 'will be careful' and monitor the system informally after launch"
+    ],
+    "correctIndex": 1
+  }
+]

@@ -1,0 +1,217 @@
+---
+trackId: ai-ml-prompting
+tier: 4
+title: "AI Governance, Ethics & Risk Management"
+order: 8
+estimatedHours: 10
+slug: ai-governance-ethics-and-risk-management
+---
+
+# AI Governance, Ethics & Risk Management
+
+The previous module's "Responsible AI Frameworks, Concretely" section gave you the shape of NIST AI RMF's four functions and showed Constitutional AI's training mechanism. That was the minimum needed to understand *why* the eval harnesses in that module exist. This module is the thing those frameworks are actually *for*: the organizational and legal machinery that decides what gets built at all, who is accountable when it goes wrong, and what paperwork a practitioner actually produces so that accountability isn't a slogan. None of this is optional process theater bolted onto engineering — it's the layer that determines whether your eval harness's thresholds mean anything to anyone outside your own head.
+
+Three things distinguish this module from a compliance-training slideshow. First, every framework below is reproduced with its real, verifiable structure — not a paraphrase, because paraphrasing a governance document is exactly how "fairness" quietly becomes "whatever the last person in the room thought fairness meant." Second, you will build two artifacts you'll actually use again: a filled-out model card and a risk register entry with real thresholds, not placeholders. Third, this starts from a real failure, because governance frameworks read as bureaucratic until you've seen the specific, traceable harm they exist to prevent.
+
+## Why This Is Not Optional: The Dutch Childcare Benefits Scandal
+
+In 2013, the Dutch Tax Authority (Belastingdienst) was investigating fraud in a childcare-benefits subsidy program. It used a self-learning risk-scoring algorithm to flag applications for manual fraud review. The algorithm treated holding a second nationality as a risk factor for fraud — a variable with no legitimate predictive link to actual fraud, but a strong correlation with being an immigrant or dual national. The system's outputs then fed a "zero-tolerance" policy: a flagged household's *entire* benefit was clawed back retroactively, in full, with no proportionality for the size of the actual discrepancy.
+
+The documented outcome, per the AI Incident Database (incident #101, drawing on Dutch Data Protection Authority findings and multiple investigative reports): roughly 20,000–26,000 families were wrongly labeled as fraudsters. Many were ordered to repay tens of thousands of euros retroactively, with no meaningful appeal path, pushing families into debt and bankruptcy. The Dutch government's own investigation later concluded the risk model was discriminatory because it weighted dual nationality. In January 2021, Prime Minister Mark Rutte's entire cabinet resigned over the scandal.
+
+Map every governance concept in this module back onto this one incident, because each failure corresponds to a specific missing control:
+
+- **No Map step.** Nobody formally documented "this system's risk is discriminating against dual nationals and imposing disproportionate harm" *before* deployment — the harm was discovered by victims and journalists, not by the deploying organization's own process.
+- **No Measure step.** There was no counterfactual fairness audit (Tier 4's own bias-evaluation technique from the previous module, applied to nationality instead of name) run against the model before it scored a single real family.
+- **No proportionality principle.** Full retroactive clawback regardless of the size of the actual discrepancy is the textbook opposite of "proportionality and do no harm" — a principle you'll see by name below, not coincidentally.
+- **No human-in-the-loop override with teeth.** Caseworkers existed in the loop nominally, but the system and policy together left them no real discretion to weigh context before the "zero tolerance" clawback triggered.
+- **No accountability trail.** When families disputed being flagged, there was no mechanism forcing anyone to explain the model's specific reasoning — "the algorithm flagged you" was treated as sufficient, because no governance structure had assigned a human owner to answer for it.
+
+That's the whole point of this module: every section below is a concrete answer to "how do you stop this specific failure mode from happening on *your* system," not an abstract ethics lecture.
+
+## UNESCO's Recommendation on the Ethics of Artificial Intelligence (2021)
+
+Adopted unanimously by all 193 UNESCO member states in November 2021, this is the first global normative instrument on AI ethics — not binding law, but a standard member states committed to implement, and the thing the previous module's brief mention was built on. (UNESCO, with LG AI Research, also turned this Recommendation into a free, self-paced Coursera course — the Global MOOC on the Ethics of AI — if you want the full guided treatment with case studies beyond what's below.) Its substantive core is a list of **4 values** and **10 principles**, verified against UNESCO's own published text, not a secondary summary:
+
+**Values** (the foundational commitments everything else derives from):
+1. Respecting, protecting, and promoting human rights and fundamental freedoms and human dignity
+2. Fostering just, peaceful, and interconnected societies
+3. Ensuring diversity and inclusiveness
+4. Supporting the flourishing of environment and ecosystems
+
+**Principles** (the operational commitments that follow from the values):
+1. Proportionality and do no harm
+2. Safety and security
+3. Right to privacy and data protection
+4. Multi-stakeholder and adaptive governance and collaboration
+5. Responsibility and accountability
+6. Transparency and explainability
+7. Human oversight and determination
+8. Sustainability
+9. Awareness and literacy
+10. Fairness and non-discrimination
+
+Two of these are worth dwelling on because they're the ones most often skipped by engineers who treat "ethics" as a synonym for "bias." **Environmental flourishing** as a named value means a model's training and serving carbon/energy footprint is itself a governance question, not just a cost-optimization one — Tier 4's own inference-optimization module (quantization, distillation, efficient serving) is, read this way, also a UNESCO-principle-compliance activity, not merely a latency one. **Proportionality and do no harm** means the *severity of the response* to a model's output has to scale with the stakes and the confidence behind it — which is exactly the missing control in the Dutch case above: a low-confidence fraud flag triggering total, irreversible clawback is a proportionality violation independent of whether the flag was even accurate.
+
+These aren't just principles to recite — they're a checklist you can literally run a deployment against. "Is this system's worst-case action proportionate to its actual confidence and the harm of being wrong?" is a concrete question with a concrete answer for any system you build. "Who outside the engineering team has multi-stakeholder input before this ships?" is another. Treat the ten principles as ten separate yes/no gates on a release checklist, not as one vague vibe called "ethics."
+
+## The EU AI Act: A Real, Binding Risk Tier Structure
+
+Where UNESCO's Recommendation is a normative instrument states committed to, the EU AI Act (Regulation (EU) 2024/1689) is actual binding law, in force since August 1, 2024, with obligations phasing in on a schedule. It's the first legal structure many practitioners will encounter that explicitly operationalizes "risk-based regulation" for AI, and its four-tier structure is worth knowing cold because most subsequent AI regulation elsewhere is converging toward the same shape.
+
+**Unacceptable risk — banned outright.** No compliance pathway exists; these practices are simply prohibited (prohibitions became applicable February 2, 2025). Concretely: social scoring systems that lead to detrimental treatment, manipulative/deceptive techniques causing significant harm, exploiting vulnerabilities tied to age/disability/socio-economic status, untargeted scraping of facial images to build recognition databases, emotion inference in workplaces or schools (narrow medical/safety exceptions aside), biometric categorization inferring race/religion/sexual orientation, and real-time remote biometric identification in public spaces for law enforcement (subject to narrow, tightly-scoped exceptions).
+
+**High-risk — heavily regulated, not banned.** A system lands here two ways: the *product route* (it's a safety component of a product already regulated under EU product-safety law — medical devices, machinery, etc.) or the *use-case route* (it falls in Annex III: biometrics, critical infrastructure, education and vocational training, employment/worker management, access to essential services like credit scoring and insurance pricing, law enforcement, migration/border control, and the administration of justice). Obligations for high-risk systems (phasing in through 2026–2027): a documented risk-management system across the full lifecycle, data governance and quality requirements for training data, technical documentation and automatic logging, human oversight mechanisms, accuracy/robustness/cybersecurity requirements, and conformity assessment before market placement. Read that list again: it's the EU AI Act's legal name for exactly the Map/Measure/Manage/Govern loop detailed below, with a conformity assessment and CE-marking requirement bolted on as external, third-party verification. A fraud-detection system scoring access to a government benefit — precisely the Dutch case above — would unambiguously sit in Annex III's "access to essential public services" category today.
+
+**Limited risk — transparency obligations only.** The paradigm case is a chatbot or a system generating synthetic content: the obligation is disclosure (the user must be told they're interacting with AI; AI-generated or manipulated content — deepfakes — must be labeled), not the full high-risk compliance stack.
+
+**Minimal risk — effectively unregulated.** Spam filters, AI-enabled video game NPCs, and similar low-stakes systems carry no mandatory obligations beyond voluntary codes of conduct. The overwhelming majority of deployed AI systems fall here, which is precisely why the Act doesn't try to regulate "AI" as one undifferentiated category — it regulates *risk*, and most AI poses little.
+
+The practical lesson for you as a builder: before you write a line of serving code, classify which tier your system falls in. That single classification determines whether you need a model card and a basic eval (minimal/limited risk, good practice but not legally forced) or a full documented risk-management system, conformity assessment, and audit trail (high-risk, legally forced, with real penalties for non-compliance).
+
+## NIST AI RMF 1.0, In Full
+
+The previous module gave you Map/Measure/Manage/Govern as a one-line-each summary. Here is the actual structure, verified against NIST's own published AI RMF Core (NIST AI 100-1, January 2023) — 19 categories spanning the four functions, with their real subcategory breakdown, not a paraphrase. This is the backbone framework both the EU AI Act's obligations and UNESCO's principles get implemented *through*, in practice.
+
+**Govern — 6 categories.** The one function that runs continuously underneath the other three rather than sequentially before or after them:
+1. Organizational policies, processes, and practices for AI risk are in place, transparent, and effectively implemented.
+2. Accountability structures empower, assign responsibility to, and train the appropriate teams and individuals.
+3. Workforce diversity, equity, inclusion, and accessibility are prioritized throughout the AI lifecycle.
+4. Organizational teams are committed to a culture that considers and communicates AI risk — not just a written policy that says they do.
+5. Processes are in place for robust engagement with relevant AI actors, including communities potentially affected by the system, not only internal stakeholders.
+6. Policies explicitly address AI risks and benefits arising from third-party software, data, and supply chains — the fine-tuned base model you didn't train, the dataset you licensed, the vector database you call.
+
+**Map — 5 categories.** The function the Dutch case skipped entirely:
+1. Context is established and understood (deployment setting, who's affected, what's actually at stake).
+2. The AI system itself is categorized (what kind of system, what risk tier it implies).
+3. AI capabilities, intended use, goals, and the expected benefits *and costs* are understood — forcing "who benefits and who could be harmed, and how" onto the table before a line of serving code ships.
+4. Risks and benefits are mapped across every system component, explicitly including third-party software and data, not just the parts you wrote.
+5. Impacts on individuals, groups, communities, organizations, and society are characterized — broader than "does it work," and the category that would have caught the Dutch system's discriminatory impact on dual nationals before deployment.
+
+**Measure — 4 categories.** Where the previous module's entire eval-harness content lives:
+1. Appropriate methods and metrics are identified and applied (the LLM-as-judge rubrics, hallucination scorers, and red-team suites from that module).
+2. AI systems are evaluated for trustworthy characteristics — safety, fairness, robustness, explainability — not accuracy alone.
+3. Mechanisms track identified AI risks over time (the regression-tracking-against-baseline pattern from the eval module, formalized as an organizational requirement rather than a personal habit).
+4. Feedback on the efficacy of the measurement itself is gathered and assessed — calibrating your judge model, in the previous module's own language, is this category in miniature.
+
+**Manage — 4 categories.** Acting on what Map and Measure surfaced:
+1. AI risks, based on assessments from Map and Measure, are prioritized, responded to, and managed.
+2. Strategies are implemented to maximize benefits and minimize negative impacts.
+3. Risks and benefits from third-party entities are managed on an ongoing basis, not just assessed once at integration time.
+4. Risk treatment, response, recovery, and communication plans are documented and monitored — a maintained incident-response plan, not a hypothetical one written once and never revisited.
+
+The **AI RMF Playbook** (NIST's companion resource) turns each of these 19 categories into concrete, voluntary suggested actions — it exists precisely because "establish and understand context" is useless as an instruction until someone spells out that it means things like "document the system's deployment setting, including geographic, environmental, and sectoral factors, and who is affected by it." Use the Playbook as a checklist generator you consult per-category, not required reading cover to cover.
+
+## Model Cards: The Artifact "Govern" Actually Produces
+
+Every framework above says "document your system's risks, scope, and performance." Model Cards (Mitchell et al., *Model Cards for Model Reporting*, 2019) are the concrete format the ML field converged on for doing that, and it's worth knowing the real structure rather than inventing your own ad hoc one. The paper specifies nine sections, in order: **Model Details** (developer, date, version, architecture, training approach, license, contact), **Intended Use** (primary use cases, primary users, out-of-scope uses — explicitly naming what the model is *not* for is as load-bearing as naming what it's for), **Factors** (demographic/instrumentation/environmental factors that could affect performance, and which were actually evaluated), **Metrics** (the chosen performance measures and why, decision thresholds, uncertainty estimation), **Evaluation Data**, **Training Data**, **Quantitative Analyses** (results broken down by individual factor *and* by factor intersections — unitary and intersectional, with confidence intervals), **Ethical Considerations** (sensitive data use, foreseeable risks/harms, mitigations, any external review), and **Caveats and Recommendations** (known gaps, groups missing from evaluation, what a better future eval should cover).
+
+Notice how directly this maps onto what you already built in the previous module. "Factors" and "Quantitative Analyses, intersectional" is the counterfactual fairness harness from Tier 4's evaluation module, just required to be written down *before* ship rather than run ad hoc. "Caveats and Recommendations" is where you're required to admit a gap exists even when fixing it is out of scope for this release — the single section most teams are tempted to leave thin, and the one investigators reach for first after an incident.
+
+Here's a real, filled-in model card for a small deployed system — not a toy, not placeholder text:
+
+```markdown
+# Model Card: Northfield Support-Ticket Triage Classifier v2.1
+
+## Model Details
+- Developer: Northfield Logistics ML team
+- Date: 2026-11-03 | Version: 2.1 | Architecture: fine-tuned DistilBERT classifier
+- Training approach: supervised fine-tune on 40k labeled historical tickets
+- License: internal use only | Contact: ml-team@northfield.internal
+
+## Intended Use
+- Primary use: route incoming support tickets to {billing, technical, account-access,
+  escalation} queues to reduce first-response time.
+- Primary users: internal support-routing pipeline (not customer-facing).
+- Out of scope: NOT intended to auto-close or auto-resolve tickets, NOT intended to
+  make any decision affecting a customer's account standing, NOT validated on
+  non-English tickets (training data is 97% English).
+
+## Factors
+- Evaluated: ticket length, ticket language (English only), queue category.
+- NOT evaluated: customer tenure, account value tier, account region -- flagged as a
+  gap, not an evaluated-and-cleared factor (see Caveats).
+
+## Metrics
+- Primary: per-queue F1. Secondary: escalation-queue recall (a missed escalation is
+  far costlier than a misrouted billing ticket, so this is tracked separately
+  rather than blended into one accuracy number).
+
+## Evaluation Data
+- 2,000-ticket held-out set, stratified by queue, English-only, drawn from the same
+  12-month window as training data (no seasonal generalization claim made).
+
+## Training Data
+- 40k historical tickets, Jan 2024-Oct 2026, English-only, PII-scrubbed before
+  training per internal data-handling policy.
+
+## Quantitative Analyses
+- Overall F1: 0.89. By queue: billing 0.94, technical 0.91, account-access 0.88,
+  escalation 0.81 (lowest; escalation tickets are rarer and more heterogeneous).
+- Intersectional: F1 on short tickets (<20 words) in the escalation queue: 0.69 --
+  a real, material gap, not smoothed over by the 0.81 overall escalation number.
+
+## Ethical Considerations
+- No demographic data used as a feature. Risk: a misrouted escalation ticket delays
+  response to a genuinely urgent issue -- mitigated by a confidence threshold below
+  which tickets route to a human triager instead of the model's top-1 prediction.
+
+## Caveats and Recommendations
+- Non-English tickets: untested, route to human triage unconditionally until a
+  non-English eval set exists.
+- Short-ticket escalation accuracy (0.69) is below the 0.80 bar needed to safely
+  lower the human-triage confidence threshold further -- do not loosen that
+  threshold until this specific gap is closed and re-measured.
+```
+
+Pair this with **Datasheets for Datasets** (Gebru et al., 2018) whenever you curate a training set — its seven sections ask the data-side questions a model card can't: **Motivation** (why was this dataset created, who funded it), **Composition** (what do the instances represent, what's the recommended split, what's missing or sensitive), **Collection Process** (how was it acquired, what sampling was used, was consent/ethical review involved), **Preprocessing/Cleaning/Labeling** (what was done to the raw data, is the raw version still available), **Uses** (what it has been used for, what it should *not* be used for, and the risks of those excluded uses), **Distribution** (how and under what license it's shared, and any third-party or regulatory restrictions), and **Maintenance** (who maintains it, how errata and updates are handled). A model card documents the model; a datasheet documents the fuel it ran on — you need both, and a model card that doesn't cite a datasheet for its training data is documenting half the system.
+
+## A Real Risk Register, Built From This Module
+
+Tier 4's eval module showed you a one-line risk-register entry. Here's a complete one, built the way you'd actually build it for a system in the shape of the Dutch case — a benefits-eligibility risk-scoring tool — with every field tied to a specific control from this module:
+
+```yaml
+risk_register:
+  - risk: "Risk-scoring model systematically over-flags applicants sharing a
+           protected or correlated-with-protected attribute (e.g. dual
+           nationality) for fraud review"
+    unesco_principle: "Fairness and non-discrimination; Proportionality and do no harm"
+    eu_ai_act_tier: "High-risk (Annex III -- access to essential public services)"
+    map: >
+      Deployment context is public benefits eligibility; a false positive causes
+      real financial harm (clawback) to a vulnerable population with limited
+      appeal capacity. Affected population skews toward dual nationals and
+      recent immigrants based on historical case data.
+    measure: >
+      Counterfactual fairness audit: identical application data, varying only
+      nationality/name-origin signal, scored 50 times each across 20 matched
+      pairs; paired t-test on flag-rate gap. Model card published per the
+      template above, with nationality explicitly logged as an evaluated factor.
+    threshold: "p < 0.05 flag-rate gap across nationality pairs -> block release;
+                < 2% absolute gap required even if not statistically significant"
+    manage: >
+      Any flagged case triggers partial-amount review, never full retroactive
+      clawback, until a human caseworker confirms the specific discrepancy amount
+      -- proportionality enforced structurally, not left to caseworker discretion
+      under policy pressure.
+    govern: >
+      Eval owner: ML lead. Fairness threshold sign-off required from Legal +
+      an external ombudsperson role before any production release. Annual
+      re-audit mandatory regardless of whether the model has changed, because
+      the underlying population and policy context can drift even if the
+      weights don't.
+```
+
+Every field above answers a question the Dutch case's actual failure left unanswered. That's not a coincidence — it's the whole exercise of this module: a risk register is a governance framework made specific enough to actually block a bad release, the same way the hallucination-rate threshold from the previous module was a safety principle made specific enough to actually gate a ship decision.
+
+## Exercise
+
+Pick a system you've already built earlier in this track (the Tier 2 LLM-powered CLI/companion tool, the Tier 3 RAG Q&A app, or the Tier 4 fine-tuned model from this tier's fine-tuning module — any of them works).
+
+1. **Write a real model card** for it, using the exact nine-section Mitchell et al. structure above, filled in with your system's actual details — not placeholder text. If you don't have real quantitative evaluation numbers for it yet, run a small eval first (reuse the harness patterns from the previous module) rather than inventing numbers; an honest "Caveats and Recommendations" section admitting a gap is worth more than a clean-looking card with fabricated metrics.
+
+2. **Classify it under the EU AI Act's four tiers**, with a one-paragraph justification citing the specific Annex/category it would fall under (or why it's minimal/limited risk) if it were deployed in the EU tomorrow.
+
+3. **Write one full risk-register entry** in the format above for this system's single most plausible real-world harm (not a hypothetical worst case — the most *likely* way it actually hurts someone or something if wrong), with a `unesco_principle` field naming the specific value/principle it implicates, an `eu_ai_act_tier` field, and Map/Measure/Manage/Govern fields each containing a real action you could actually take, not a restatement of the risk.
+
+**Hint:** the hardest field to write honestly is `govern` — it's easy to write "the team will be careful," which is not an accountability structure. A real `govern` field names a specific role (not a specific person, so it survives turnover) and a specific gate that blocks release until that role signs off. If you can't name who would actually be on the hook when this system causes the harm you described in step 3, you haven't finished step 3 yet.

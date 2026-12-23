@@ -1,0 +1,98 @@
+[
+  {
+    "id": "cybersecurity-ethical-hacking/tier-4/security-governance-risk-management-and-compliance/q1",
+    "type": "multiple_choice",
+    "prompt": "What is the correct order of NIST SP 800-37's Risk Management Framework (RMF) seven steps?",
+    "choices": [
+      "Categorize, Prepare, Implement, Select, Monitor, Assess, Authorize",
+      "Prepare, Categorize, Select, Implement, Assess, Authorize, Monitor",
+      "Select, Categorize, Prepare, Assess, Implement, Authorize, Monitor",
+      "Prepare, Select, Categorize, Authorize, Implement, Assess, Monitor"
+    ],
+    "correctIndex": 1
+  },
+  {
+    "id": "cybersecurity-ethical-hacking/tier-4/security-governance-risk-management-and-compliance/q2",
+    "type": "multiple_choice",
+    "prompt": "Under FIPS 199, a system rated Low for Confidentiality, Low for Integrity, and Moderate for Availability has an overall security category of:",
+    "choices": [
+      "Low, because two of the three objectives are Low",
+      "Moderate, because the overall category takes the high-water mark across all three objectives",
+      "High, because any non-Low rating automatically escalates the whole system to High",
+      "The ratings cannot be combined; each objective is categorized and authorized separately with no overall category"
+    ],
+    "correctIndex": 1
+  },
+  {
+    "id": "cybersecurity-ethical-hacking/tier-4/security-governance-risk-management-and-compliance/q3",
+    "type": "multiple_choice",
+    "prompt": "In the RMF, what is the main purpose of the Select step?",
+    "choices": [
+      "To choose which employees will be interviewed during the eventual assessment",
+      "To choose the SP 800-53B control baseline (Low/Moderate/High) matching the system's security category, then tailor it with documented justification",
+      "To select which vendor will host the system",
+      "To select the final go/no-go authorization decision"
+    ],
+    "correctIndex": 1
+  },
+  {
+    "id": "cybersecurity-ethical-hacking/tier-4/security-governance-risk-management-and-compliance/q4",
+    "type": "multiple_choice",
+    "prompt": "In SP 800-53A terminology, if an assessor reviews the written incident response plan document itself (rather than testing it or interviewing staff), which assessment method and object type are being used?",
+    "choices": [
+      "Method: Test; Object: mechanism",
+      "Method: Interview; Object: individual",
+      "Method: Examine; Object: specification",
+      "Method: Test; Object: activity"
+    ],
+    "correctIndex": 2
+  },
+  {
+    "id": "cybersecurity-ethical-hacking/tier-4/security-governance-risk-management-and-compliance/q5",
+    "type": "multiple_choice",
+    "prompt": "Why did the tabletop exercise in the lesson's IR-4 assessment example produce an 'OTHER THAN SATISFIED' finding even though the written IR plan was complete and the office manager could describe it accurately in an interview?",
+    "choices": [
+      "The plan document was missing a required signature",
+      "The Test method, actually running the escalation activity, revealed the office manager did not know insurance-carrier notification was their responsibility, a gap document review and interview alone did not surface",
+      "SP 800-53A requires every control to fail its first assessment by policy",
+      "The office manager refused to participate in the interview"
+    ],
+    "correctIndex": 1
+  },
+  {
+    "id": "cybersecurity-ethical-hacking/tier-4/security-governance-risk-management-and-compliance/q6",
+    "type": "multiple_choice",
+    "prompt": "How does the SP 800-53 'IR' (Incident Response) control family relate to the NIST SP 800-61 incident-handling lifecycle taught in the Blue Team module?",
+    "choices": [
+      "They are unrelated; SP 800-53's IR family only concerns physical security of the SOC",
+      "SP 800-53's IR family is the governance scaffolding (policy, training, a documented and accountable incident-handling capability) that requires an organization to have and maintain the kind of capability the Blue Team module teaches someone to execute",
+      "SP 800-53's IR family replaces SP 800-61 entirely in modern practice",
+      "SP 800-53's IR family only applies to Low-impact systems, so Moderate and High systems use SP 800-61 instead"
+    ],
+    "correctIndex": 1
+  },
+  {
+    "id": "cybersecurity-ethical-hacking/tier-4/security-governance-risk-management-and-compliance/q7",
+    "type": "multiple_choice",
+    "prompt": "Per the #StopRansomware Guide's Part 1 guidance on backups, why is an 'online' backup that uses the same administrative credentials as day-to-day systems not a reliable ransomware control?",
+    "choices": [
+      "Online backups are always slower to restore than offline ones, regardless of security",
+      "A ransomware operator who has obtained those same admin credentials can typically reach and destroy the backup too, so it provides no real recovery guarantee",
+      "Online backups are not supported by any current backup software vendor",
+      "The guide recommends against backups entirely in favor of cyber insurance payouts"
+    ],
+    "correctIndex": 1
+  },
+  {
+    "id": "cybersecurity-ethical-hacking/tier-4/security-governance-risk-management-and-compliance/q8",
+    "type": "multiple_choice",
+    "prompt": "A Moderate-impact system and a High-impact system both implement control AC-2 (Account Management). Why can this still mean substantially different amounts of real work?",
+    "choices": [
+      "AC-2 only exists in the High baseline, so the comparison is meaningless",
+      "Higher-impact baselines typically require additional control enhancements (e.g., automated inactivity-based disablement, automated atypical-usage monitoring) attached to the same base control ID, not just a different base control",
+      "AC-2 is a privacy-only control and has nothing to do with impact level",
+      "Control enhancements only apply to the SC and SI families, never to AC"
+    ],
+    "correctIndex": 1
+  }
+]

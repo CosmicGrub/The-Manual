@@ -1,0 +1,134 @@
+---
+trackId: cybersecurity-ethical-hacking
+tier: 4
+title: "Security Governance, Risk Management & Compliance (GRC)"
+order: 7
+estimatedHours: 12
+slug: security-governance-risk-management-and-compliance
+---
+
+## Why This Sits Above the SOC, Not Inside It
+
+Path B's Blue Team module put you inside a real incident, minute by minute: a SIEM rule fires, you pivot in Kibana, you capture memory, you write an IR-2026-004 ticket. That is NIST SP 800-61's incident-response *lifecycle* — Preparation, Detection & Analysis, Containment/Eradication/Recovery, Post-Incident Activity — and it is the correct discipline for the person doing the hands-on work.
+
+This module answers a different question: how does an organization decide, *before* any incident, which systems need that level of defense, which controls they're legally or contractually required to have, how it proves to an auditor or a regulator that those controls actually work, and what the institution — not the on-call analyst — is supposed to do in the first 72 hours of a ransomware event. That's governance, risk management, and compliance (GRC). A detection engineer tunes a Kerberoasting rule. A GRC analyst is the reason that system was in scope for *any* monitoring at all, decides whether "high" or "moderate" risk tolerance applies to it, and signs the paperwork that makes the SOC's existence someone's documented job instead of a volunteer effort.
+
+Everything below is built from NIST's own Risk Management Framework documents (SP 800-37, SP 800-53, SP 800-53A, SP 800-53B) and CISA's joint #StopRansomware Guide — the actual federal reference stack a GRC analyst, ISSO, or security team lead works from, not a paraphrase of it. The worked example runs a single fictional small system — a clinic's patient claims portal — through the entire process end to end, the same way the Blue Team module ran one attack chain through the entire IR lifecycle.
+
+## 1. The RMF: Seven Real Steps, Walked Against One System
+
+NIST SP 800-37 Rev. 2 defines the Risk Management Framework as seven steps, in this exact order: **Prepare, Categorize, Select, Implement, Assess, Authorize, Monitor.** It's cyclical, not linear — Monitor feeds back into Prepare for the next cycle, and a significant change to the system (new feature, new integration, a breach) can kick it back to Categorize or Select immediately rather than waiting for the next scheduled review.
+
+The fictional system: **Meridian Clinic's Patient Claims Portal** — a small outpatient clinic's web app where patients view bills, submit insurance claims, and message billing staff. It stores names, diagnosis codes, insurance IDs, and partial payment card data. One Node.js app server, one Postgres database, hosted on a single cloud VPC. This is deliberately small — the RMF applies the same way to a five-person clinic's web app as it does to a federal agency's case-management system; only the scale of the paperwork changes.
+
+**Step 1 — Prepare.** Before categorizing anything, establish context at the org and system level: who is the system owner (the clinic's office manager, functionally), who is the Authorizing Official — the person with actual authority to accept risk on the organization's behalf — (the clinic's physician-owner, since there's no larger agency structure), what's the organization's risk tolerance (low: a HIPAA breach is existential for a five-person practice), and what common controls already exist that this system can inherit rather than re-implement (the cloud provider's physical security and hypervisor isolation, the clinic's existing HR onboarding/offboarding process for account provisioning). Prepare also produces the system's initial boundary: app server + database + the network path between them, explicitly *excluding* the clinic's separate practice-management software that doesn't touch this web app.
+
+**Step 2 — Categorize.** This step runs on FIPS 199, which defines three potential-impact levels — Low, Moderate, High — against each leg of the CIA triad (Confidentiality, Integrity, Availability), where the rating is about the *impact of loss*, not the probability of attack. The system's overall category takes the **high-water mark**: the highest rating assigned to any of the three objectives.
+
+| Security objective | Rationale | Rating |
+|---|---|---|
+| **Confidentiality** | Diagnosis codes and partial payment data are protected health information under HIPAA; unauthorized disclosure is a reportable breach with legal and reputational consequences for a small practice | **Moderate** |
+| **Integrity** | A tampered claim amount or diagnosis code could cause incorrect billing or incorrect care decisions downstream | **Moderate** |
+| **Availability** | The portal going down for a day is an inconvenience (patients call the office instead), not a safety issue — there's no life-critical dependency on this specific web app | **Low** |
+
+High-water mark: **Moderate**. That single word — not "it's a healthcare app so obviously High" — is what drives every later step. Categorizing everything as High by default is a common real-world mistake: it triples the control-implementation and assessment workload for no actual risk-reduction benefit on the Availability objective, which genuinely is Low here.
+
+**Step 3 — Select.** With the category set to Moderate, the system owner selects NIST SP 800-53B's **Moderate baseline** — the pre-assembled set of SP 800-53 controls NIST has already determined is appropriate for a Moderate-impact system, rather than picking controls one at a time from scratch. (Section 2 below covers what's actually in that baseline.) Selection also includes **tailoring**: the Moderate baseline assumes a typical federal information system, so the clinic's GRC analyst documents specific deviations — for example, scoping down a control that assumes a 24/7 SOC to match the clinic's actual after-hours on-call arrangement with its MSP, and noting that justification in the system's planning documentation rather than silently skipping the control.
+
+**Step 4 — Implement.** Each selected control gets actually built and documented: enabling Postgres row-level audit logging to satisfy an Audit and Accountability control, configuring the app server's WAF rules to satisfy a System and Communications Protection control, writing the clinic's actual incident-response contact list and escalation path to satisfy an Incident Response control. The output isn't just "the control is on" — it's a written description, per control, of exactly how it's implemented on this specific system, because that description is what Step 5 checks against.
+
+**Step 5 — Assess.** An assessor (ideally not the same person who implemented the controls) runs SP 800-53A procedures against each implemented control to verify it actually works as documented — Section 3 below walks one of these in full. The output is a **Security Assessment Report (SAR)**: every control, a pass/fail/partial finding, and for anything that failed, a description of the gap.
+
+**Step 6 — Authorize.** The Authorizing Official reviews the SAR and a **Plan of Action and Milestones (POA&M)** — the list of findings that didn't pass Step 5, each with an assigned owner and a remediation deadline — and makes an explicit, documented, risk-based decision: Authorize to Operate (accept the residual risk as-is), Authorize with conditions (operate now, but these POA&M items are due by date X), or Deny. This is the step most non-governance engineers never see: someone with real authority is formally and personally accountable for the decision to run this system with its known gaps, in writing, on a specific date.
+
+**Step 7 — Monitor.** Authorization isn't permanent. The system owner runs continuous monitoring against a documented schedule — automated vulnerability scans weekly, a sample of controls reassessed on a rolling basis rather than waiting for a multi-year full reassessment, and any significant change (a new third-party billing integration, a cloud region migration) triggers an immediate return to Categorize or Select for the affected controls rather than silently drifting out of compliance.
+
+## 2. Control Families and Baselines: What Selection Actually Means
+
+SP 800-53 Rev. 5's current catalog (Release 5.2.0) organizes roughly **1,000 controls and control enhancements** — 1,014 active ones, by NIST's own current count — into **20 control families**, each identified by a two-letter ID used everywhere in real SSPs, SARs, and audit tooling:
+
+| ID | Family | ID | Family |
+|---|---|---|---|
+| AC | Access Control | PE | Physical and Environmental Protection |
+| AT | Awareness and Training | PL | Planning |
+| AU | Audit and Accountability | PM | Program Management |
+| CA | Assessment, Authorization, and Monitoring | PS | Personnel Security |
+| CM | Configuration Management | PT | PII Processing and Transparency |
+| CP | Contingency Planning | RA | Risk Assessment |
+| IA | Identification and Authentication | SA | System and Services Acquisition |
+| IR | Incident Response | SC | System and Communications Protection |
+| MA | Maintenance | SI | System and Information Integrity |
+| MP | Media Protection | SR | Supply Chain Risk Management |
+
+Notice **IR — Incident Response** is its own family here, distinct from what you built in the Blue Team module. SP 800-53's IR family is the *governance scaffolding* around incident response — IR-1 (policy and procedures must exist and be reviewed), IR-2 (personnel must be trained), IR-4 (an incident-handling *capability* must exist, covering preparation, detection, analysis, containment, eradication, recovery), IR-6 (incidents must be reported, internally and to required external parties), IR-8 (a written incident response plan must exist). The Blue Team module taught you to *execute* IR-4's capability. This family is what makes executing it an audited, accountable organizational function instead of one analyst's personal competence.
+
+For Meridian's Moderate-impact portal, five concrete controls from the Moderate baseline, picked from different families to show the range:
+
+- **AC-2 (Account Management)** — the portal must have a documented process for account creation, modification, and *timely disablement* when a staff member leaves. For the clinic, this is implemented as: office manager submits a termination to the MSP within 24 hours, MSP disables the account in the identity provider, and a quarterly access review confirms no orphaned accounts remain.
+- **CM-6 (Configuration Settings)** — the system must enforce documented, organization-defined secure configuration settings (not vendor defaults) and monitor for drift from them. Implemented as: the app server's OS and Postgres are built from a hardened baseline image (CIS Benchmark–derived), and a weekly configuration-compliance scan flags any setting that has drifted from that baseline — a default Postgres install listening on 0.0.0.0 with no password would fail this control immediately.
+- **RA-5 (Vulnerability Monitoring and Scanning)** — the system must be scanned for vulnerabilities on a defined cadence and findings must be remediated within defined timeframes. Implemented as: a weekly authenticated scan against the app server and database, critical findings remediated within 15 days, documented in the POA&M if a deadline is missed.
+- **SC-8 (Transmission Confidentiality and Integrity)** — data in transit must be protected. Implemented as: TLS 1.2+ enforced at the load balancer, with the specific cipher suite configuration documented, not just "we use HTTPS" as an unverifiable claim.
+- **PS-4 (Personnel Termination)** — when a staff member's employment ends, the organization must disable system access, retrieve credentials/devices, and conduct an exit interview covering ongoing confidentiality obligations, all within an organization-defined period. Implemented as: the clinic's existing HR offboarding checklist (inherited as a common control per Step 1) gets one line added specifically for portal access, closing the loop with AC-2 above rather than leaving account disablement as IT's problem alone.
+
+Baselines differ by more than which controls are *included* — the same control ID often carries more **control enhancements** (numbered sub-requirements, written `AC-2(1)`, `AC-2(2)`, etc.) as impact rises. AC-2 appears in Low, Moderate, and High alike, but the Moderate baseline adds enhancements like AC-2(3) (automatic account disablement after a defined period of inactivity) that the Low baseline doesn't require, and High adds further enhancements like AC-2(12) (automated monitoring for atypical account usage) that Moderate doesn't. A Low-impact system and a High-impact system can both legitimately claim "AC-2 implemented" while the High system is doing substantially more work to satisfy it. SP 800-53B also defines a separate **privacy baseline** that applies to every system regardless of impact level, since privacy risk (e.g., unnecessary collection of PII) doesn't scale the same way confidentiality/integrity/availability impact does.
+
+**Tailoring** against the baseline for this specific system: the Moderate baseline includes CP-7 (Alternate Processing Site), which assumes the organization needs a documented failover location. Meridian's GRC analyst tailors this out with written justification — Availability was rated Low in Step 2, and the clinic's actual continuity plan (call patients, process claims manually for a day) doesn't require an alternate site. That justification, not a silent omission, is what makes tailoring defensible in an audit.
+
+## 3. Assessing a Control: SP 800-53A in Practice
+
+SP 800-53A doesn't just ask "is the control implemented, yes or no." Each control gets one or more **assessment procedures**, each built from **assessment objectives** (specific, testable statements restating what the control requires) checked using one or more **assessment methods** — *Examine* (reviewing a document or configuration), *Interview* (asking a person), *Test* (exercising the mechanism itself) — against **assessment objects**: the actual things being examined, interviewed, or tested, grouped into four types — **specifications** (policies, procedures, system security plans), **mechanisms** (the actual hardware/software/firmware functionality), **activities** (things people or systems actually do — a logon event, a contingency-plan exercise), and **individuals** (the people who execute the specifications, mechanisms, or activities).
+
+Here's a real assessment procedure, written against Meridian's **IR-4 (Incident Handling)** control, the way an assessor would actually document it in a SAR:
+
+```
+Control: IR-4 Incident Handling
+Assessment Objective: Determine whether the organization implements an
+incident-handling capability covering preparation, detection and analysis,
+containment, eradication, and recovery.
+
+Method: EXAMINE
+Object (specification): Meridian_IR_Plan_v2.docx
+Finding: Plan documents all five phases. Escalation contact list present
+and includes MSP after-hours number. SATISFIED.
+
+Method: INTERVIEW
+Object (individual): Office manager (system owner)
+Finding: Office manager correctly described the escalation path and could
+name the MSP contact without referring to the document. SATISFIED.
+
+Method: TEST
+Object (activity): Tabletop exercise - simulated ransomware notification
+from the MSP's EDR tool
+Finding: Office manager followed the documented escalation path and
+contacted the MSP within the plan's 1-hour target. Notification to the
+clinic's cyber-insurance carrier (required by IR-6 and the insurance
+policy's own terms) was NOT initiated during the exercise - the plan
+lists the carrier's claims line but the office manager was unaware this
+step was their responsibility rather than the MSP's. OTHER THAN SATISFIED.
+
+Overall determination: PARTIALLY SATISFIED. Finding logged to POA&M:
+"IR-4-01 - Clarify and test insurance-carrier notification ownership
+within IR plan. Owner: Office manager. Due: 30 days."
+```
+
+That "OTHER THAN SATISFIED" finding is the entire point of assessment as a discipline separate from implementation. The plan *existed* (Step 4, Implement, was done correctly) and the office manager could recite it — but the *test* method, actually running the activity, surfaced a real gap that document review and interview alone would have missed. This is the same review-first-then-verify discipline the AppSec module taught for code; SP 800-53A applies it to organizational processes instead of source code.
+
+## 4. Ransomware-Specific Defense: The #StopRansomware Guide, Applied
+
+CISA, the FBI, and MS-ISAC jointly publish the **#StopRansomware Guide**, structured in two parts: **Part 1 — Preparation, Prevention, and Mitigation Best Practices**, organized by initial access vector (internet-facing vulnerabilities and misconfigurations, compromised credentials, phishing, precursor malware, advanced social engineering, third parties and MSPs); and **Part 2 — a Ransomware Response Checklist**, covering Detection and Analysis, Reporting and Notification, Containment and Eradication, and Recovery and Post-Incident Activity. Part 2's checklist is deliberately compatible with SP 800-61's four-phase lifecycle from the Blue Team module — this is the ransomware-specific overlay on top of the general IR process, not a competing framework.
+
+Applying Part 1 to Meridian: the guide's "Third Parties and Managed Service Providers" section is the single most relevant one, because the clinic's actual attack surface runs almost entirely through its MSP's remote-access tooling. Concrete mitigations drawn from the guide, mapped to controls already selected in Section 2: require the MSP to use phishing-resistant MFA on its remote-access tool (reinforces IA-2), require the MSP to disable RDP direct-from-internet and route through a VPN or jump host (reinforces SC-7, Boundary Protection), and require offline, tested backups that the MSP cannot reach with the same credentials used for day-to-day administration — the guide is explicit that ransomware operators routinely destroy *online* backups they can reach, so a backup an attacker with full admin credentials can still delete isn't a real control (reinforces CP-9, System Backup, and CP-10, System Recovery and Reconstitution).
+
+Applying Part 2 to a scenario: Meridian's MSP reports encrypted files appearing on the app server at 2 AM. Walking the checklist in order — **Detection and Analysis**: determine which systems are affected (app server only, or did it spread to the practice-management network?), identify the ransomware variant if possible (helps determine if a known decryptor exists), and *do not* pay or negotiate at this stage — that decision belongs several steps later, with counsel and insurance involved, not to whoever is on call at 2 AM. **Reporting and Notification**: the guide explicitly calls for reporting to CISA/FBI (via the FBI's local field office or IC3) *and* to the clinic's cyber-insurance carrier and, because this is PHI, HHS under HIPAA's breach notification rule — this is exactly the gap the assessment in Section 3 caught. **Containment and Eradication**: isolate the affected host from the network (same action the Blue Team module's IR exercise took against WIN10-WKS1), preserve a forensic image before rebuilding — don't restore from backup before someone has captured evidence, since that same decision is what let the Blue Team module's forensic examples exist at all. **Recovery and Post-Incident Activity**: restore from the offline backup validated in Part 1, confirm the infection vector is actually closed before reconnecting (otherwise you restore into a still-open hole), and write the after-action report that feeds back into RMF Step 7, Monitor — this incident is exactly the kind of significant change that should trigger a fresh look at the POA&M item from Section 3.
+
+If you want to see this same material delivered by NIST and CISA themselves after finishing this module, NIST's RMF course hub (`csrc.nist.gov/Projects/risk-management/rmf-courses`) hosts four short, free, no-registration self-paced courses — one each for SP 800-37, SP 800-53, SP 800-53A, and SP 800-53B, totaling under six hours — with a self-attested completion certificate (NIST doesn't track your completion; the certificate just confirms you viewed the material). CISA's incident-response training hub (`cisa.gov/incident-response-training`) runs live, free sessions on a recurring schedule, including ransomware-specific ones — check the hub directly for current dates rather than any specific date printed here, since federal training calendars reschedule often.
+
+## Exercise
+
+Pick your own small fictional system — a side-project SaaS app, a school's gradebook portal, a local nonprofit's donor database, anything with a plausible data flow and at least one real sensitivity concern. On paper:
+
+1. **Run it through all seven RMF steps.** For Categorize, build a FIPS-199-style table like Section 1's and justify each rating in one sentence — don't default everything to High. State the resulting overall category and which SP 800-53B baseline (Low, Moderate, or High) that category selects.
+2. **Pick three controls from three different SP 800-53 families** in your selected baseline and write one or two sentences for each describing how you'd actually implement it on your system (not just restating the control's title).
+3. **Write a one-page ransomware-specific incident response plan** for your system, structured the way Section 4 walked Part 2 of the #StopRansomware Guide: a named contact for each of Detection & Analysis, Reporting & Notification (list every party you'd actually be obligated or wise to notify — don't just write "authorities"), Containment & Eradication, and Recovery & Post-Incident Activity.
+
+Hint: the hardest part is usually Reporting & Notification — most people's first draft forgets at least one real party (a regulator, an insurer, affected individuals themselves) the way Meridian's office manager forgot the insurance carrier in Section 3. If your list only has one entry, you probably haven't finished it.

@@ -167,7 +167,7 @@ This track closes two real gaps in The Manual at once: it teaches the learner to
 
 **Goal:** Ground rule unchanged, now with a real addition: bug bounty work means testing against a real, named program's explicitly defined scope, using its safe-harbor terms, and never testing anything outside that scope. By the end of Tier 4 the learner picks ONE primary specialization path — Red Team (offensive), Blue Team (defensive/incident response), or Application Security — and goes deep enough to reach architecture-level thinking in it, while understanding the other two well enough to work alongside specialists in them. Blue-team/defensive work carries equal weight and respect to offensive work here: this is a full white-hat discipline, not just 'how to attack.' The learner also does real, scoped bug-bounty work for the first time.
 
-**Modules** (~150h):
+**Modules** (~162h):
 
 - **Bug Bounty Fundamentals & Responsible Disclosure** — ~12h: reading and strictly respecting a program's defined scope, HackerOne and Bugcrowd public programs and safe-harbor terms, triage basics: severity, CVSS scoring, duplicate-checking, writing a clear, reproducible, professional vulnerability report
 - **Path A — Red Team: Advanced Offensive Operations** — ~35h: OSCP-style methodology using Offensive Security's free PEN-200 syllabus material, advanced Active Directory attack chains against your own lab, command-and-control (C2) concepts using an open-source C2 framework (Sliver or Mythic) deployed entirely inside your own isolated lab, basic evasion concepts, always against your own or Proving-Grounds-authorized targets
@@ -175,14 +175,16 @@ This track closes two real gaps in The Manual at once: it teaches the learner to
 - **Path C — Application Security Specialist: Threat Modeling & Secure SDLC** — ~35h: STRIDE threat modeling, secure code review as a practiced discipline, SAST/DAST tooling (e.g. Semgrep, OWASP ZAP), PortSwigger Academy expert-level labs, building security into the SDLC rather than bolting it on after
 - **Cloud Security Fundamentals (shared, all paths)** — ~15h: common AWS/Azure misconfiguration classes, hands-on labs against flaws.cloud and flAWS 2, IAM misconfigurations and least-privilege principles
 - **CTF Team Practice & Bug Bounty Lab Time** — ~18h: team-based CTF practice via CTFtime.org-listed events, structured bug-bounty hunting time within a chosen program's scope, peer review of your own vulnerability reports before submission
+- **Security Governance, Risk Management & Compliance (GRC)** — ~12h: the NIST Risk Management Framework's 7-step process (SP 800-37), the SP 800-53 control catalog and control families, the assessment (SP 800-53A) vs. baseline (SP 800-53B) distinction, FIPS 199 security categorization, and CISA's joint #StopRansomware Guide's prevention and response-checklist structure — the organizational/compliance layer above day-to-day incident response
 
 **Quizzes / assessment:**
 
 - *CTF-style challenge* — Offensive Security Proving Grounds Practice boxes (free tier) or picoCTF's advanced archive, used as literal, real assessment.
 - *Portfolio/peer review* — A real (or Hacker101 CTF practice) vulnerability report is reviewed for clarity, reproducibility, and professionalism before submission.
 - *Path-specific checkpoint quiz* — Scenario-based quiz specific to the chosen path — an attack-chain decision tree for Red, a detection/response decision tree for Blue, a threat-model walkthrough for AppSec.
+- *GRC scenario quiz* — Given a fictional system's description, correctly categorize it under FIPS 199, select the matching SP 800-53B baseline, and distinguish a genuine SP 800-53A assessment finding from a mere "control exists" checkbox.
 
-**Checkpoint project:** Choose your path and ship its checkpoint: (Red) chain together a multi-box Offensive Security Proving Grounds Practice network end to end with a full professional report; (Blue) given a provided or self-staged forensic memory image and SIEM log set from a simulated breach, produce a complete incident-response report — timeline, indicators of compromise, root cause, remediation; (AppSec) take a real codebase you have permission to test (your own project or an open-source project that welcomes security contributions), run a full threat model plus secure code review plus SAST/DAST pass, and submit the resulting fixes as pull requests. Regardless of path: submit at least one real report to a legitimate bug bounty program within its defined scope (or complete Hacker101 CTF's flag set as a safe proxy if not yet ready for live scope).
+**Checkpoint project:** Choose your path and ship its checkpoint: (Red) chain together a multi-box Offensive Security Proving Grounds Practice network end to end with a full professional report; (Blue) given a provided or self-staged forensic memory image and SIEM log set from a simulated breach, produce a complete incident-response report — timeline, indicators of compromise, root cause, remediation; (AppSec) take a real codebase you have permission to test (your own project or an open-source project that welcomes security contributions), run a full threat model plus secure code review plus SAST/DAST pass, and submit the resulting fixes as pull requests. Regardless of path: submit at least one real report to a legitimate bug bounty program within its defined scope (or complete Hacker101 CTF's flag set as a safe proxy if not yet ready for live scope), and categorize that same checkpoint system under the GRC module's FIPS 199 / RMF exercise.
 
 **Creative teaching methods:**
 
@@ -198,6 +200,15 @@ This track closes two real gaps in The Manual at once: it teaches the learner to
 - [Offensive Security Proving Grounds Practice](https://www.offsec.com/labs/individual/) — Legal, purpose-built practice machines with a free tier, used for this tier's Red Team checkpoint.
 - [NIST SP 800-61 — Computer Security Incident Handling Guide](https://csrc.nist.gov/pubs/sp/800/61/r2/final) — The official, free federal reference the Blue Team path's IR process is built on.
 - [flaws.cloud](http://flaws.cloud/) — Free, legal, purpose-built AWS misconfiguration wargame for the cloud security module.
+- [NIST SP 800-37 Rev. 2 — Risk Management Framework for Information Systems and Organizations](https://csrc.nist.gov/pubs/sp/800/37/r2/final) — The official, free source for the RMF's 7-step process this tier's GRC module is built on.
+- [NIST SP 800-53 Rev. 5 — Security and Privacy Controls for Information Systems and Organizations](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final) — The official, free control catalog (20 control families) referenced throughout the GRC module.
+- [NIST SP 800-53A Rev. 5 — Assessing Security and Privacy Controls](https://csrc.nist.gov/pubs/sp/800/53/a/r5/final) — The official, free guide to assessment procedures, methods, and objects used in the GRC module's assessment walkthrough.
+- [NIST SP 800-53B — Control Baselines for Information Systems and Organizations](https://csrc.nist.gov/pubs/sp/800/53/b/upd1/final) — The official, free source for the Low/Moderate/High baselines and tailoring guidance the GRC module applies.
+- [NIST RMF Courses hub](https://csrc.nist.gov/Projects/risk-management/rmf-courses) — Four free, no-registration, self-paced NIST courses (one each for SP 800-37, -53, -53A, -53B) with self-attested completion certificates, for further practice beyond this module.
+- [CISA #StopRansomware Guide](https://www.cisa.gov/stopransomware/ransomware-guide) — The official, free joint CISA/FBI/MS-ISAC ransomware prevention and response guide the GRC module's ransomware section is built on.
+- [CISA Incident Response Training](https://www.cisa.gov/incident-response-training) — CISA's free, recurring catalog of live incident-response and ransomware trainings (e.g. SS209, Defend Against Ransomware Attacks Cyber Range Training); check this hub directly for current scheduled dates.
+- [CIS Critical Security Controls v8.1](https://www.cisecurity.org/controls/v8-1) — Free, widely-used control framework that complements SP 800-53 with a more prescriptive, prioritized control list.
+- [Dynamic Incident Response, by Joshua Wright](https://dynamicincidentresponse.com/) — A free (CC BY 4.0, no login or purchase), full-length book on building and running a security team's incident-response function, complementary to this tier's Blue Team and GRC modules alike.
 
 ---
 
