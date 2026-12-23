@@ -10,6 +10,8 @@ This track closes two real gaps in The Manual at once: it teaches the learner to
 
 **Supplementary Foundations (opt-in, see MASTERFILE.md §3.9):** 27 of this track's 31 lessons now carry optional math/history/science context — the real law and history behind the field (the 1988 Morris Worm and the Computer Fraud and Abuse Act, the hacker ethic's roots at MIT), the math underneath cryptography (modular arithmetic inside RSA, Diffie-Hellman), and the origin of tools and formats used throughout (Nmap's 1997 Phrack debut, the CVE system's 1999 fix for a naming problem). Off by default; toggle it from the dashboard or `/tracks/cybersecurity-ethical-hacking/foundations`.
 
+**Linux Security Toolkit Map:** Dhanush N (@Dhanush_Nehru) posted a compact framing worth internalizing before Tier 0 even starts: "Same kernel. Different mindset. Different combinations → different security roles" — eighteen "Linux + &lt;tool&gt;" pairings, each naming the security role that combination produces, from `iptables` (Firewalling) through `Ghidra` (Reverse Engineering). This track teaches four of those eighteen directly: `Nmap` → Network Discovery (Tier 1, Networking for Security I), `Burp Suite` → Web App Testing (Tier 1's Intro to Web Proxies, deepened in Tier 2's Web App Pentesting Methodology), `Metasploit` → Exploit Testing (Tier 2, Intro to Exploitation & Metasploit), and `Volatility` → Memory Forensics (Tier 2's Digital Forensics Fundamentals, revisited in Tier 4's Blue Team path). The other fourteen — `SSH keys` (Secure Remote Access), `tcpdump` (Packet Capture; this track teaches Wireshark's GUI instead), `auditd` (Audit Logging), `SELinux` (Mandatory Access Control), `fail2ban` (Brute-Force Protection), `Suricata` (Intrusion Detection), `Wazuh` (Security Monitoring), `osquery` (Endpoint Visibility), `Falco` (Runtime Threat Detection), `Trivy` (Vulnerability Scanning), `Vault` (Secrets Management), `YARA` (Malware Hunting), and `Ghidra` (Reverse Engineering) — are real, genuinely useful tools this track does not currently teach; that's an honest gap in this syllabus, not a hidden claim of coverage.
+
 ---
 
 ## Tier 0: Orientation & Literacy
@@ -18,9 +20,9 @@ This track closes two real gaps in The Manual at once: it teaches the learner to
 
 **Modules** (~20h):
 
-- **Law, Ethics & the Hacker Mindset** — ~5h: CFAA and international equivalents (Computer Misuse Act, etc.), authorization vs. unauthorized access — why intent is irrelevant, white hat vs. grey hat vs. black hat, responsible/coordinated disclosure principles, reading and respecting a practice platform's terms of service and a bug bounty program's defined scope
+- **Law, Ethics & the Hacker Mindset** — ~5h: CFAA and international equivalents (Computer Misuse Act, etc.), authorization vs. unauthorized access — why intent is irrelevant, white hat vs. grey hat vs. black hat, responsible/coordinated disclosure principles, reading and respecting a practice platform's terms of service and a bug bounty program's defined scope, evaluating a cybersecurity course or influencer critically before paying for one (red flags: "6-figure job fast" and "no experience needed" promises, no hands-on labs, more lifestyle-flexing than teaching — a critical-thinking framework, not a blacklist of named courses, credited to Chris, a working network specialist/cybersecurity professor and career-changer who posts this free, @chefmade_92), how certs, degrees, and experience actually relate (entry-level certs like Security+/CySA+ validate foundational knowledge but don't replace hands-on SOC experience; higher-value vendor certs — CCNA, Red Hat RHCSA/RHCE, AWS Cloud certifications — tend to open more doors, per the same source), a concrete anti-scam detail (most legitimate certifications now carry a QR code or online verification portal an employer can use to confirm legitimacy directly against the issuer), and why it's never too late to start (real community-college cybersecurity cohorts regularly include career-changers in their 40s alongside recent grads)
 - **Personal Digital Security & Privacy Fundamentals** — ~6h: password managers (Bitwarden) and passphrase hygiene, 2FA/MFA: TOTP apps vs. SMS vs. hardware keys (YubiKey), phishing and social-engineering recognition, safe browsing habits and HTTPS basics, breach-notification services (Have I Been Pwned), basic personal OpSec and privacy-settings audits
-- **How the Internet Actually Works, Security Edition** — ~5h: client-server model, HTTP vs. HTTPS and what TLS actually protects, cookies and sessions, DNS resolution basics, ports and common protocols at a glance
+- **How the Internet Actually Works, Security Edition** — ~5h: client-server model, HTTP vs. HTTPS and what TLS actually protects, cookies and sessions, DNS resolution basics, ports and common protocols at a glance — concretely, the seven ports every beginner should know cold and why an attacker cares about each one, not just memorize the numbers (per a widely-shared security-literacy list from Guardrail Guy, @GuardrailGuy): 22/SSH (brute-forceable remote access), 25/SMTP (open-relay and phishing-infrastructure abuse), 53/DNS (tunneling/exfiltration and cache poisoning), 80/HTTP (unencrypted traffic interception), 443/HTTPS (still a target via TLS misconfiguration or cert issues), 445/SMB (EternalBlue-class exploits and lateral movement), 3389/RDP (a top brute-force and ransomware entry vector)
 - **Setting Up Your Legal Hacking Lab** — ~4h: installing VirtualBox or VMware, host-only networking — why it matters and how to configure it, installing Kali Linux as a guest VM, standing up OWASP Juice Shop and DVWA locally, why this isolation is the non-negotiable foundation of everything after this module
 
 **Quizzes / assessment:**
@@ -45,6 +47,9 @@ This track closes two real gaps in The Manual at once: it teaches the learner to
 - [Have I Been Pwned](https://haveibeenpwned.com/) — Free breach-notification lookup used directly in the checkpoint project.
 - [TryHackMe — Pre Security path](https://tryhackme.com/path/outline/presecurity) — Free-tier, absolute-beginner-friendly path covering networking and web basics from a security angle.
 - [Kali Linux official documentation](https://www.kali.org/docs/) — Official docs for installing and configuring the lab VM this tier builds.
+- [Cisco Networking Academy — Introduction to Cybersecurity](https://www.netacad.com/courses/cybersecurity/introduction-to-cybersecurity) — Free, no-experience-required intro course (~15h) from Cisco's own learning platform; "Skills for All" and NetAcad.com merged into this one unified platform in 2024, so they're the same program now, not two to choose between.
+- [Microsoft Learn — Introduction to security, compliance, and identity concepts](https://learn.microsoft.com/en-us/training/paths/describe-concepts-of-security-compliance-identity/) — Free, Beginner-level, 2-module learning path; Part 1 of Microsoft's free, official 4-part "Security, Compliance, and Identity Fundamentals" (SC-900) series, linking onward to Parts 2-4.
+- [CompTIA — Stackable Certifications: What's Your Perfect Stack?](https://www.comptia.org/en-us/blog/comptia-stackable-certifications-whats-your-perfect-stack-/) — Official CompTIA blog mapping its Infrastructure and Cybersecurity stackable-certification pathways (e.g. Security+ → CySA+/PenTest+ → SecurityX) by experience level — a map for which cert to pursue next, not a course.
 
 ---
 
@@ -84,6 +89,7 @@ This track closes two real gaps in The Manual at once: it teaches the learner to
 - [PortSwigger Web Security Academy](https://portswigger.net/web-security) — Free, hosted, legally-sanctioned labs for every OWASP Top 10 category, from apprentice to expert.
 - [picoCTF](https://picoctf.org/) — Free, perpetually-available CTF platform built by Carnegie Mellon specifically for security education.
 - [Wireshark User's Guide](https://www.wireshark.org/docs/wsug_html_chunked/) — Official documentation for the packet-capture work in this tier.
+- [Professor Messer — Free CompTIA Security+ (SY0-701) Course](https://www.professormesser.com/security-plus/sy0-701/sy0-701-video/sy0-701-comptia-security-plus-course/) — Free, complete video course (also offers a free Network+ course) widely recommended as a first stop before paying for any cert-prep material; pairs with this tier's crypto and networking modules.
 
 ---
 
@@ -191,6 +197,7 @@ This track closes two real gaps in The Manual at once: it teaches the learner to
 - CTF/war-game challenges on real platforms (Proving Grounds, picoCTF advanced) as literal assessment
 - Portfolio artifact requirement: the path checkpoint report or merged PRs as centerpiece
 - Build-then-break for Blue Team learners specifically: harden a system, then have a Red-Team peer or instructor attempt a breach and measure detection time
+- Reflection (Feynman teach-back): revisit the "Linux Security Toolkit Map" in this track's intro and write a short note on which `Linux + <tool>` combination you've reached for most in your own lab work so far, and why — credit: Dhanush N, @Dhanush_Nehru
 
 **Curated resources:**
 
