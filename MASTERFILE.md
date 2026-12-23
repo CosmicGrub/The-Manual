@@ -1,6 +1,6 @@
 # The Manual — Masterfile
 
-> **Canonical document.** This file, `CHANGELOG.md`, and `docs/diagrams/*.mmd` are the single source of truth for this project. They are amended in place, not duplicated — every design decision lives here, in the repo, on the `claude/coding-curriculum-design-nfkmqz` branch. **The GitHub repo is the sole canonical location** (standing rule as of 2026-09-28 — see §6); nothing here is mirrored to Google Drive or anywhere else. See `CHANGELOG.md` for the history of *why* things changed.
+> **Canonical document.** This file, `CHANGELOG.md`, and `docs/diagrams/*.mmd` are the single source of truth for this project. They are amended in place, not duplicated — every design decision lives here, in the repo, on the `claude/coding-curriculum-design-nfkmqz` branch. **The GitHub repo is primary** (standing rule as of 2026-09-28, reaffirmed 2026-12-23); the same four files are also mirrored to a Google Drive folder as a secondary, read-after-the-fact copy — see §6 for the sync mechanics and what "secondary" means in practice. See `CHANGELOG.md` for the history of *why* things changed.
 
 ## 0. Vision
 
@@ -512,8 +512,8 @@ _Empty — see "Resolved since the initial pass" below._
 
 | Location | Status |
 |---|---|
-| Repo (`claude/coding-curriculum-design-nfkmqz`) | **Sole canonical location**, per standing rule set 2026-09-28. This is the file being edited. |
-| Google Drive | **Discontinued as of 2026-09-28.** An early checkpoint (`MASTERFILE.md`, `CHANGELOG.md`, both diagrams) was briefly mirrored to a `The Manual (Coding Curriculum)` Drive folder earlier in this project's first session; that mirror is now stale/unmaintained and should be disregarded — the repo is authoritative. |
-| Claude memory / Project knowledge | Not available from this session — no tool here can write either. Out of scope now that Drive sync is also discontinued for this project. |
+| Repo (`claude/coding-curriculum-design-nfkmqz`) | **Primary / canonical location**, per standing rule set 2026-09-28, reaffirmed 2026-12-23. Any conflict resolves in the repo's favor. This is the file being edited. |
+| Google Drive (`The Manual (Coding Curriculum)` folder) | **Secondary mirror, resumed 2026-12-23** — explicit standing rule: "We sync with the GitHub repo as well as the primary, drive should be secondary." The early 2026-09-28 checkpoint had gone stale/unmaintained (`CHANGELOG.md` and `curriculum-map.mmd` only, 3 months out of date); both were trashed and all 4 canonical files (`MASTERFILE.md`, `CHANGELOG.md`, `docs/diagrams/curriculum-map.mmd`, `docs/diagrams/app-architecture.mmd`) were re-uploaded fresh from the repo on 2026-12-23. **Mechanical limitation to know about:** the Drive connector available in this session has no "update file content" operation — only create/trash. So keeping Drive in sync going forward means re-uploading (trash old copy, create new copy) rather than an in-place edit; this should happen at the end of any session with a substantive MASTERFILE/CHANGELOG/diagram change, not after every single edit. |
+| Claude memory / Project knowledge | Still not available from this session — no tool here can write either. |
 
 Decision log lives in `CHANGELOG.md`.

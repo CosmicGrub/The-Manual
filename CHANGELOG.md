@@ -1469,3 +1469,13 @@ Everything else checked out against real GHC output on the first pass: the curry
 
 **Result:** The curriculum's actual quality was verified empirically rather than assumed — the honest finding is that no broad rewrite was warranted, and the real, specific defects the audit did surface (not hypothetical ones) are now fixed.
 
+## [0.94.1] — 2026-12-23 — Google Drive sync resumed as a secondary mirror (GitHub stays primary)
+
+**Context:** explicit standing-rule update from the user — "We sync with the GitHub repo as well as the primary, drive should be secondary" — reversing the 2026-09-28 decision (recorded in §6) that had discontinued Drive sync entirely. This was raised after I flagged the discontinuation as a conflict with the user's original project-wide preference that canonical docs stay mirrored to Google Drive.
+
+**Found:** the `The Manual (Coding Curriculum)` Drive folder (created 2026-09-28) had gone stale — only `CHANGELOG.md` and `curriculum-map.mmd` were present (not the originally-claimed `MASTERFILE.md`/`app-architecture.mmd` too), both frozen at their [0.1.0]-era content, ~3 months and hundreds of entries out of date.
+
+**Done:** both stale files trashed; all 4 canonical files re-uploaded fresh from the repo's current `claude/coding-curriculum-design-nfkmqz` HEAD — `MASTERFILE.md`, `CHANGELOG.md`, `docs/diagrams/curriculum-map.mmd`, `docs/diagrams/app-architecture.mmd` — into the same Drive folder, byte-for-byte via sha256-verified file references (no content passed through a model context window). `MASTERFILE.md` §6 and its top-of-file canonical-document note rewritten to describe the new standing rule and the real mechanical constraint discovered while doing this: the Drive connector available in this session has no in-place "update file content" operation, only create/trash — so "staying in sync" going forward means re-uploading (trash + create fresh) at the end of a session with substantive doc changes, not an edit after every single change.
+
+**Result:** repo stays primary and authoritative (ties resolve in its favor); Drive now holds a current, accurate secondary copy instead of a 3-month-stale one. Updates MASTERFILE.md §6 and its top note, this entry.
+
