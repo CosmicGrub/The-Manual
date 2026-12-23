@@ -1,0 +1,302 @@
+---
+trackId: software-engineering
+tier: 4
+title: "Database Migration Strategy"
+order: 8
+estimatedHours: 8
+slug: database-migration-strategy
+---
+
+# Database Migration Strategy
+
+## Why "Just Run the Migration" Breaks Production
+
+Tier 2's migration module gave you the mechanics: an ordered, timestamped `up`/`down` SQL file applied by a runner that tracks what's already run. That's necessary but not sufficient the moment a system is live and serving traffic. A single `ALTER TABLE users ADD COLUMN handle TEXT NOT NULL` run directly against a production table that already has rows will either fail outright (no default for existing rows) or, on engines that allow it, take a lock that blocks every other read and write on that table for however long the rewrite takes — seconds on a small table, minutes to hours on a large one, during which your API is effectively down.
+
+Even a migration that doesn't lock anything runs into a second, subtler problem: **a deploy is not instantaneous.** During a rolling deploy, old application code and new application code are both running against the database at the same time — sometimes for seconds, sometimes for the hours a canary rollout deliberately takes. If a migration renames a column in one atomic step, the old code (which still expects the old name) breaks the instant the schema changes, before a single new-code instance has even started. The migration and the code that depends on it can never truly land in the same instant across a fleet of servers — so any migration that assumes they do is a migration that will break production during the deploy window, not because anyone made a mistake, but because the assumption itself was wrong.
+
+The fix isn't "write a more careful migration." It's splitting any backward-incompatible schema change into several backward-*compatible* steps, each safe to deploy on its own, each tolerant of the other version of the code still running. That's the expand-contract pattern.
+
+## The Expand-Contract (Parallel Change) Pattern
+
+Martin Fowler calls this **Parallel Change**, and describes it as three phases — expand, migrate, contract — adding that "most database refactorings follow the parallel change pattern," with the migrate phase as "the transition period between the original and the new schema."
+
+1. **Expand** — add the new thing (a column, a table) alongside the old one. Nothing that already works breaks, because nothing existing was touched — this step is purely additive.
+2. **Migrate** — move both the data and the code over, incrementally. Old rows get backfilled into the new shape; new writes write to both the old and new shape (**dual-write**) so that no code path, old or new, is ever reading a hole. This is usually the longest phase and often spans more than one deploy.
+3. **Contract** — once nothing reads or writes the old shape anymore, tighten the new column's constraints and remove the old one. This is the only step that's actually destructive, and it's the one you delay until the migrate phase has fully landed everywhere.
+
+The rest of this lesson builds one real example end to end, with real commands and real output — not a diagram.
+
+### The scenario
+
+A `users` table has a `username` column. The product wants to rename the concept to `handle` without ever taking the app down or breaking a deploy mid-flight.
+
+```
+$ sqlite3 app.db
+CREATE TABLE users (
+    id       INTEGER PRIMARY KEY,
+    username TEXT NOT NULL
+);
+INSERT INTO users (username) VALUES ('alice'), ('bob'), ('carol');
+SELECT * FROM users;
+```
+
+```
+1|alice
+2|bob
+3|carol
+```
+
+### Phase 1: Expand — add the new column, nullable
+
+```
+ALTER TABLE users ADD COLUMN handle TEXT;
+.schema users
+SELECT * FROM users;
+```
+
+```
+CREATE TABLE users (
+    id       INTEGER PRIMARY KEY,
+    username TEXT NOT NULL
+, handle TEXT);
+1|alice|
+2|bob|
+3|carol|
+```
+
+This migration ships alone, with **no application code change at all**. It's 100% additive — every existing query that `SELECT *`s or reads `username` keeps working exactly as before, because `handle` just sits there, unread, `NULL`. This is why it's safe to deploy under a rolling release with zero coordination: old code and new code (there is no new code yet) see an identical world.
+
+### Phase 2: Migrate — backfill, then dual-write, then re-sweep
+
+First, backfill the rows that already existed before the expand:
+
+```
+UPDATE users SET handle = lower(username) WHERE handle IS NULL;
+SELECT * FROM users;
+```
+
+```
+1|alice|alice
+2|bob|bob
+3|carol|carol
+```
+
+Now here's the part a diagram hides: the backfill above is a snapshot. The **old app code is still deployed** and still only knows how to write `username`. If someone signs up right now, before the new app version ships:
+
+```
+INSERT INTO users (username) VALUES ('dave');
+SELECT * FROM users;
+```
+
+```
+1|alice|alice
+2|bob|bob
+3|carol|carol
+4|dave|
+```
+
+Row 4 has a `NULL` handle — a straggler. This is exactly why "run the backfill once" is not the migrate phase; it's half of it. The other half is deploying a new app version that **dual-writes** both columns on every insert from this point forward:
+
+```
+-- new app version live: writes both columns on every insert
+INSERT INTO users (username, handle) VALUES ('erin', lower('erin'));
+SELECT * FROM users;
+```
+
+```
+1|alice|alice
+2|bob|bob
+3|carol|carol
+4|dave|
+5|erin|erin
+```
+
+Dave is still broken. So the backfill has to run **again**, after the dual-write deploy, to sweep up anything inserted in the gap between "backfill ran" and "dual-write code went live":
+
+```
+UPDATE users SET handle = lower(username) WHERE handle IS NULL;
+SELECT count(*) AS rows_still_null FROM users WHERE handle IS NULL;
+```
+
+```
+1|alice|alice
+2|bob|bob
+3|carol|carol
+4|dave|dave
+5|erin|erin
+0
+```
+
+Only once that count is verifiably zero, and the dual-write code has been live long enough that you're confident no older instance is still running, can reads safely cut over from `username` to `handle`. That cutover is itself usually its own deploy — read from the new column, keep writing both — kept separate from the contract step so a bad read-path bug can be rolled back without touching the schema at all.
+
+### Phase 3: Contract — tighten the constraint, drop the old column
+
+Only now, with every row backfilled and nothing reading `username` anymore, do you make `handle` mandatory and remove `username`. Try the naive version first:
+
+```
+ALTER TABLE users ALTER COLUMN handle SET NOT NULL;
+```
+
+```
+Error: in prepare, near "ALTER": syntax error
+  ALTER TABLE users ALTER COLUMN handle SET NOT NULL;
+                    ^--- error here
+```
+
+SQLite has no `ALTER COLUMN`. Changing a column's constraints (or dropping one, on older SQLite builds) requires rebuilding the table: create the new shape, copy the data across, swap the names, inside one transaction so it's all-or-nothing.
+
+```
+BEGIN TRANSACTION;
+
+CREATE TABLE users_new (
+    id     INTEGER PRIMARY KEY,
+    handle TEXT NOT NULL
+);
+
+INSERT INTO users_new (id, handle) SELECT id, handle FROM users;
+
+DROP TABLE users;
+ALTER TABLE users_new RENAME TO users;
+
+COMMIT;
+
+.schema users
+SELECT * FROM users;
+```
+
+```
+CREATE TABLE IF NOT EXISTS "users" (
+    id     INTEGER PRIMARY KEY,
+    handle TEXT NOT NULL
+);
+1|alice
+2|bob
+3|carol
+4|dave
+5|erin
+```
+
+`username` is gone, `handle` is `NOT NULL`, and the constraint is real — not just documentation:
+
+```
+INSERT INTO users (handle) VALUES (NULL);
+```
+
+```
+Error: stepping, NOT NULL constraint failed: users.handle (19)
+```
+
+Notice what made this safe in a way a single `ALTER TABLE ... RENAME COLUMN` never could have been: at no point did any live, deployed version of the application see a schema it didn't already know how to handle. The contract step is the one genuinely destructive step in the whole sequence, and it's also the only step that ships *after* you've proven, with a real `COUNT(*)`, that nothing depends on what you're about to delete.
+
+## Migration Tooling Landscape: Declarative vs. Versioned
+
+Every migration tool in use today is one of two philosophies, and conflating them is where teams get hurt.
+
+**Declarative / state-based** tools look at your schema definition and your live database, diff them, and push whatever changes make the database match. Prisma's `db push` is the clearest example, and its real documented behavior is worth being precise about: it generates **no migration files**, and — in Prisma's own words — "the migrations table `_prisma_migrations` will not be created or updated." It keeps no history of what it did. If a change would lose data (say, adding a required column to a table with existing rows), it throws and requires you to pass `--accept-data-loss` to proceed; it has no concept of a safer, staged alternative to offer you instead. Prisma's own docs are explicit about where this belongs: fast local prototyping, "reaching a desired end state when the path to it doesn't matter," and providers like PlanetScale, which the docs recommend `db push` for over Migrate. They're equally explicit about where it doesn't belong: promoting a change across environments without data loss, renaming a column instead of silently dropping and recreating it, or anything you'd ever want to audit later.
+
+**Versioned / migration-based** tools (Prisma Migrate, Flyway, Alembic, Liquibase, Rails migrations) do the opposite: you (or a diff-and-review step) write an explicit, ordered script for each change, the tool stamps it with a sequence/timestamp, and a tracking table records which scripts have already run where. Prisma Migrate's own flow matches exactly the hand-rolled runner from Tier 2's migration module: running `prisma migrate dev --name init` writes a real `migrations/<timestamp>_init/migration.sql` file to disk, which you commit to source control, and the tool's own confirmation after running it is literally "Your Prisma schema is now in sync with your database schema." `prisma migrate deploy` then applies whatever's pending, in order, to test and production. This is strictly more work up front — someone has to write and review each script — but it buys you the thing `db push` cannot give you by design: a reviewable, replayable, identical history across every environment, and a natural home for each phase of an expand-contract sequence as its own committed file.
+
+The two philosophies don't mix safely. Prisma's docs describe exactly the failure mode you'd expect: prototype with `db push`, then try to formalize with `prisma migrate dev`, and because the prototype's changes were never recorded as migrations, Prisma detects **drift** between what the tracked history implies and what the database actually looks like — and its recommended fix is a full reset, which the docs warn "will result in total data loss." Declarative tools are for throwaway or single-developer states you can always regenerate; versioned tools are for anything with history, multiple environments, or data you can't afford to lose.
+
+| | Declarative (`db push`, Terraform-style) | Versioned (Migrate, Flyway, Alembic, Liquibase) |
+|---|---|---|
+| History | None — no migration files, no log of past states | Full ordered history, committed to source control |
+| Environment promotion | Not designed for it — each environment just converges to the current schema | Exact same scripts replay identically everywhere |
+| Renames | Sees "rename" as drop + add → silent data loss | Expressed explicitly, reviewed before it runs |
+| Review | Nothing to review — the diff is computed and applied in one step | A real diff/PR, reviewable before it touches anything |
+| Best fit | Local prototyping, throwaway dev databases, early-stage apps with no production data yet | Anything live, multi-environment, or carrying real user data |
+
+## Provider Switches Are Not Data Migrations
+
+This is the distinction that trips up teams who've only ever done schema changes within one database engine: **moving your schema's shape to a new provider and moving your data to that provider are two separate problems, and most tooling only solves the first one.** Point `prisma db push` (or `prisma migrate deploy` against a brand-new target) at an empty Postgres instance after flipping `provider = "sqlite"` to `provider = "postgresql"`, and it will faithfully create every table, column, and constraint your schema declares. It will not move a single row out of the SQLite file that's currently sitting on disk. Schema-shape migration tells the new database what it should look like; it says nothing about what should be *in* it. That's a second, separate task — an extract-and-load script you write — and skipping it because "the migration ran successfully" is how teams discover, in production, that the new database is structurally correct and completely empty.
+
+Even once you've written that extract-and-load step, the two engines don't treat the same bytes identically. Three real differences, demonstrated against the toy database above rather than described in the abstract:
+
+**Type coercion.** SQLite uses *manifest typing* — a column's declared type is a hint, not an enforced constraint, so values of the "wrong" type are stored as-is:
+
+```
+CREATE TABLE price_check (id INTEGER PRIMARY KEY, amount_cents INTEGER);
+INSERT INTO price_check (amount_cents) VALUES ('1999.50'), ('free'), (2500);
+SELECT id, amount_cents, typeof(amount_cents) FROM price_check;
+```
+
+```
+1|1999.5|real
+2|free|text
+3|2500|integer
+```
+
+An `INTEGER` column just happily holds a float and a string. Postgres's `integer` column would reject `'free'` outright at insert time. If a bug, a bad import, or a loosely-validated form ever wrote a non-numeric value into a SQLite "integer" column, your extract-and-load script is the first place that silently-tolerated bad data becomes a hard failure — which is a good thing to catch during the migration, not after it, in production.
+
+**Autoincrement / rowid quirks.** An `INTEGER PRIMARY KEY` in SQLite (without the `AUTOINCREMENT` keyword) is an alias for the table's internal `rowid`, and SQLite is willing to reuse a previously-used integer once it's free:
+
+```
+CREATE TABLE rowid_demo (id INTEGER PRIMARY KEY, label TEXT);
+INSERT INTO rowid_demo (label) VALUES ('a'), ('b'), ('c');
+DELETE FROM rowid_demo WHERE label = 'c';
+INSERT INTO rowid_demo (label) VALUES ('d');
+SELECT * FROM rowid_demo;
+```
+
+```
+1|a
+2|b
+3|d
+```
+
+`'d'` was handed id `3` — the id `'c'` just vacated — not `4`. Postgres's `SERIAL`/`IDENTITY` sequences never do this; once `3` is issued, it's never reissued even if the row is deleted. If anything in your application (a cache key, a URL, an external reference) was ever built assuming "ids only go up," that assumption was only ever true by accident in SQLite, and a straight copy of these ids into Postgres won't break anything by itself — but any *new* row created after the migration will get a sequence value that has no relationship to SQLite's old reused-id history, which is worth knowing before you assume the two id spaces are interchangeable.
+
+**Collation / case sensitivity.** Default string comparison isn't the same operation on both engines:
+
+```
+SELECT 'Alice' LIKE 'alice' AS sqlite_like_is_case_insensitive_by_default;
+SELECT 'Alice' = 'alice' AS sqlite_equals_is_case_sensitive;
+```
+
+```
+1
+0
+```
+
+SQLite's `LIKE` is case-insensitive for ASCII by default; Postgres's `LIKE` is case-*sensitive* by default (you need `ILIKE` for the SQLite-like behavior). A search feature, an email-uniqueness check, or any query built around `LIKE` that "worked" against SQLite can silently stop matching rows it used to match the moment the same query runs against Postgres — not because the migration failed, but because a behavior nobody wrote down moved underneath it.
+
+**Default-value differences** round out the list even where Prisma smooths most of it over: `@default(now())` on a `DateTime` field compiles to a genuinely different SQL default per provider (SQLite stores a naive text timestamp; Postgres's `now()` returns a real `TIMESTAMPTZ`), which is exactly why that one column is safe — Prisma generates the provider-correct default for you. The risk is anything written as *raw* SQL for one engine (a hand-written seed script, a trigger, a default expression typed directly instead of through the schema) and assumed to behave identically on the other without being re-verified.
+
+## Case Study: Why This App Correctly Defers Its Postgres Migration
+
+This project's own `MASTERFILE.md` (§3.6) documents a real decision made about this exact app, in these words:
+
+> **Postgres migration** — deliberately still deferred: scoped 2026-11-07 and found to need a real data-migration script (the app uses `prisma db push`, not `prisma migrate`, so a provider switch moves schema shape but not rows) — genuinely worth doing once multi-user auth creates real concurrent-write pressure, not before. SQLite in WAL mode handles a single household's concurrent devices fine today.
+
+That sentence is this lesson's entire "provider switches aren't data migrations" section, written about a real codebase instead of a toy table. The app's own `prisma/schema.prisma` says almost the same thing from the other direction, in its own comment: "Point `DATABASE_URL` at Postgres and flip `provider` below to move to a hosted/multi-user deployment; every model already carries a `userId` so that move needs no shape changes." Both statements are true, and both are about *shape only*. Flipping `provider = "postgresql"` and running `db push` would, per everything shown above, produce a structurally correct, completely empty Postgres database — every `Profile`, `QuizAttempt`, `Progress`, and `CheckpointSubmission` row currently sitting in the local SQLite file would simply not be there, because `db push` was never designed to move rows, only to make a schema's shape match.
+
+Walking through what a *real* migration script for this app would actually need to do — without writing or shipping one, since that migration is correctly not happening yet:
+
+1. **Export every table in foreign-key-safe order.** `Profile` (and the currently-dormant `User`/`Session`/`Account`/`Verification` models from the locked-and-hidden Better Auth identity system) have no dependencies and go first; `QuizAttempt`, `Progress`, `CheckpointSubmission`, and `ReviewState` all foreign-key onto `Profile` (and `Module`/`Checkpoint`) and go after.
+2. **Decide which tables actually need a data copy at all.** `Module`'s own comment in the schema is explicit that it's "a queryable mirror of the filesystem content, not a second source of truth" — populated by `db:seed` from the Velite-built content index. That table doesn't need migrating; it needs re-seeding against the new database, which is simpler and cheaper than copying rows that are already fully derivable from `content/`.
+3. **Re-insert the rest, preserving primary keys exactly.** Every real model here uses `@id @default(cuid())` — a collision-safe string id, not an autoincrementing integer — which sidesteps the rowid-reuse problem demonstrated above entirely; a straight copy of existing cuids into Postgres carries no risk of a new row's id colliding with an old one, because nothing reuses them to begin with.
+4. **Check the float and JSON-string columns round-trip.** `QuizAttempt.score`, `Progress.masteryScore`, and `ReviewState.easeFactor` are all `Float`; confirm Postgres's `double precision` reproduces the same decimal values the app's own logic depends on (for example, `suggestedNext.ts`'s `masteryScore >= 0.7` threshold check). `QuizAttempt.answers`, `Checkpoint.rubric`, and `CheckpointSubmission.selfRubric` are JSON encoded as plain strings on both engines today — the migration can carry them across unchanged, or treat upgrading them to native Postgres `JSONB` as a deliberate, separate expand-contract migration layered on top of the provider switch, not something to conflate with it.
+5. **Pick a cutover strategy appropriate to the actual constraint, not a hypothetical one.** Everything this lesson walked through about expand-contract exists because a *live, multi-writer* system can't tolerate a stop-the-world schema change. That isn't this app's situation today: MASTERFILE's own framing — "SQLite in WAL mode handles a single household's concurrent devices fine today" — means there is no concurrent external writer to protect against mid-migration. A single maintenance-window dump-and-load (stop the app, export, load into Postgres, restart pointed at the new `DATABASE_URL`) is sufficient and considerably cheaper than a live expand-contract rollout. That calculus changes completely the day multi-user auth is unlocked and real, independent accounts are writing concurrently against a shared server — at that point, any further schema change to that live table needs the full expand-contract treatment this lesson teaches, not a stop-the-world copy. Scoping *when* a technique's overhead is actually justified is as much a part of this discipline as knowing the technique at all.
+
+## Rollback Strategy: Why "Just Run the Down Migration" Is Often Unsafe
+
+Tier 2's migration module paired every `up` with a `down` as a matter of course. In production, reaching for that `down` migration is frequently more dangerous than the problem it's meant to fix, for a reason that only shows up after the `up` has already run: **the down migration has to undo a change to a database that's kept moving since the up migration ran.** Roll back the `handle` contract step from the example above, and the "down" would need to resurrect a `username` column — but any `handle` written after `username` was dropped has no `username` value to restore it from. The down migration either fabricates data it never had, or it silently drops rows/columns the rollback didn't warn you about. It's also, in practice, the least-tested code in the entire migration: teams run the `up` path in CI constantly and the `down` path almost never, which means the one time you actually need it — production is already broken, and someone is working under pressure — is also the first time that code has run against real data in months.
+
+The real safety net isn't a better-written down migration. It's never shipping a migration (or an app deploy) that isn't backward-compatible with the *previous* deployed version of the code, for at least one full deploy cycle — which is exactly what expand-contract already buys you as a side effect, not an extra step. Every phase in the `username` → `handle` walkthrough above was individually safe to roll back, because rolling back just meant redeploying the previous app version against a schema that still satisfied it: after Expand, the old code never even looks at `handle`. After dual-write, the old column is still being written and is still correct. Only the Contract step is genuinely irreversible — which is exactly why it's the step you delay the longest, run last, and never combine with anything else. When a forward-shipped migration turns out to be wrong, the generally safer move is to roll **forward** — ship a new, small, corrective migration — rather than backward into a database state that no longer matches what's actually in it.
+
+## Exercise
+
+Pick a toy dataset (SQLite is fine — install the `sqlite3` CLI, or use a small Python/Node script with a driver of your choice) and design a column rename or split that would be backward-incompatible if done in one step — for example, splitting a single `full_name` column into `first_name` and `last_name`, or renaming a `price` column while changing its unit from dollars to cents.
+
+Execute the full sequence yourself, with real commands and real output you paste into your write-up, not a description of what you'd do:
+
+1. **Expand** — add the new column(s), nullable, as a standalone step.
+2. **Migrate** — backfill existing rows, then simulate a "straggler": insert a new row as if the old application code were still live and only wrote the old column. Show that it's missing the new value. Then simulate the dual-write deploy (insert a new row that writes both the old and new shape) and re-run the backfill to sweep the straggler to zero — prove it with a `COUNT(*) WHERE <new column> IS NULL` that returns `0`.
+3. **Contract** — add whatever constraint makes the new shape mandatory (`NOT NULL`, a `CHECK`, a foreign key — whatever fits your chosen change), remove the old column, and prove the constraint is real by trying to insert a row that violates it and pasting the resulting error.
+
+Then write up, in your own words:
+
+- Why each phase was safe to deploy on its own, even if the next phase never shipped the same day.
+- At least one point in your sequence where a provider switch (SQLite to Postgres, or any two engines you're comparing) could change behavior silently — pick one of type coercion, autoincrement/id reuse, or collation/case-sensitivity, and say specifically what you'd check in your own migrated data to catch it before it reached production.
+- Which single step in your sequence was the only genuinely irreversible one, and why you'd insist on it shipping last and alone.

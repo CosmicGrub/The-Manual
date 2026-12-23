@@ -1,0 +1,103 @@
+---
+trackId: ai-ml-prompting
+tier: 4
+title: "LLM-as-Judge: Rubric-Based Automated Grading"
+order: 9
+estimatedHours: 8
+slug: llm-as-judge-rubric-based-grading
+---
+
+# LLM-as-Judge: Rubric-Based Automated Grading
+
+Model Evaluation, Red-Teaming & Safety already used an LLM judge call once, in passing, to score summary faithfulness and gate a regression — and Software Engineering Tier 4's Eval-Driven Development module evaluates a completely different kind of decision (ranking, pricing, matching) with NDCG and pre-registered A/B tests, which have nothing to do with judging free text at all. Neither of those modules is about the *judge itself*: what makes a rubric good, where judge models reliably get it wrong, and how to decide whether a judge is even the right tool versus a human or a keyword check. That's this module's whole job — the general-purpose technique of using one LLM call to grade another model's (or a human's) free-text output against a rubric, which shows up everywhere from automated essay scoring to content-moderation pipelines to the eval harnesses the adjacent module only sketched.
+
+This is a live, open design question inside the very app you're using right now. Every `explain_back` question — "explain this concept in your own words" — is currently **self-graded**: you read your own answer against a model answer and judge yourself, because building real automated grading for free-text explanations was explicitly scoped and then explicitly paused, with the tradeoff this module teaches named almost verbatim in that decision: ship a rubric-free judge now (fast, less consistent) or invest in authoring real per-question rubrics first (slower, more consistent). That decision is still open and paused on purpose — not something this lesson resolves or implements — but it's about as real and current a motivating case as a curriculum could ask for, and the exercise below has you actually design the rubric and the judge prompt for two of this app's own real `explain_back` questions, on paper, without calling any API.
+
+## The Core Pattern
+
+An LLM-as-judge call has exactly three ingredients: the response you're grading, something to grade it *against* (a rubric, a reference answer, or both), and a request for a structured verdict you can parse — never free-flowing prose you'd have to re-read by hand, which defeats the entire point of automating the grading.
+
+```python
+import json
+
+def judge(candidate_response, rubric_text, reference_answer=None):
+    context = f"Reference answer: \"\"\"{reference_answer}\"\"\"\n\n" if reference_answer else ""
+    prompt = (
+        f"{rubric_text}\n\n{context}"
+        f"Candidate response to grade: \"\"\"{candidate_response}\"\"\"\n\n"
+        f'Respond with ONLY JSON: {{"score": <number>, "rationale": "<one sentence citing the specific evidence>"}}'
+    )
+    response = client.messages.create(
+        model="claude-sonnet-4-5", max_tokens=200, temperature=0,
+        messages=[{"role": "user", "content": prompt}],
+    )
+    return json.loads(response.content[0].text)
+```
+
+Three details here aren't incidental. **`temperature=0`** — you want the same answer graded the same way twice; a judge that disagrees with itself on identical input is useless as a gate, the same reasoning that made Tier 2's eval harness fix a seed for reproducibility. **The rationale field is not decoration** — a bare `{"score": 3}` with nothing else gives you no way to audit a disagreement later, and forcing the judge to cite specific evidence (not just assert a number) is itself a cheap quality check: a rationale that doesn't actually support its own score is a visible sign the judge call is broken, before you've spent any time arguing about whether a 3 or a 4 was "right." **`json.loads` failing is a real failure mode**, not a hypothetical one — judges occasionally wrap JSON in markdown fences or add a stray sentence before it despite instructions, so production judge-calling code wraps this in a retry-with-reminder, not a bare parse that crashes the whole eval run on one bad output.
+
+## Rubric Design: Three Shapes, Three Tradeoffs
+
+The rubric is doing almost all the actual work in this pattern — the judge model is only as good as the criteria you hand it — and there are three structurally different ways to write one.
+
+**Binary pass/fail criteria lists.** A fixed checklist of yes/no claims the response either does or doesn't satisfy — "mentions X," "does not claim Y," "includes a concrete example." The judge checks each box independently and the final score is just how many passed.
+
+```
+Criteria (answer YES or NO for each, independently):
+1. States that a derivative measures instantaneous rate of change
+2. Does NOT claim a derivative is the same thing as a difference quotient without a limit
+3. Gives at least one concrete numeric or physical example
+```
+
+This is the most consistent shape, because each item is a narrow factual check with little room for the judge's own taste to leak in — it's also the cheapest to calibrate, since you can check agreement criterion-by-criterion instead of arguing about one fuzzy holistic number. The cost is authoring time: someone has to sit down and enumerate the specific claims that separate a good answer from a bad one, for every question, which is exactly the "real content-authoring task" this app's own paused design fork named as the harder fork of the two.
+
+**Analytic multi-dimension rubrics.** Score several named dimensions separately — correctness, completeness, clarity — each on its own small scale (say 1-3), rather than collapsing everything into one number.
+
+```
+Score each dimension 1-3 independently:
+correctness: are the stated facts actually true?
+completeness: are the required sub-concepts all addressed?
+clarity: could a beginner follow this explanation?
+```
+
+This keeps diagnostic signal a single blended score throws away — a response that's correct but confusingly written gets flagged differently than one that's clear but wrong, which matters enormously for feedback even if you later combine the three into one pass/fail decision. It costs more tokens (more to generate, more to parse) and introduces a new consistency risk: a judge that's lenient on "clarity" across the board will quietly inflate every response's average, a bias that's invisible until you calibrate dimension-by-dimension, not just on the final blended score.
+
+**Holistic single-score rubrics.** One number, one scale, informed by general written guidance rather than an explicit checklist — "rate this explanation 1-5 for overall quality as a teaching explanation." Fast to write (minutes, not an authoring project) and fast to run, which is exactly why it's the fork this app's paused decision called "ships immediately." The cost is the one this whole module exists to make concrete: with no explicit checklist to anchor it, a holistic judge has the most surface area for every bias in the next section to quietly operate on, and the least auditability when two people disagree with its number and want to know why.
+
+None of these is universally correct. A binary checklist is the right call when you can actually enumerate the specific claims that matter (most `explain_back` conceptual questions, most fact-checking); an analytic rubric earns its extra cost when the dimensions genuinely need separate feedback (writing quality, code review); a holistic score is the right triage tool when you're grading thousands of items and need *a* number today, with the explicit understanding that it's the least defensible one if challenged.
+
+## Known Failure Modes, From the Actual Research
+
+"LLM judges are unreliable" is too vague to act on. The paper that first measured this rigorously and by name — Zheng et al., **"Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena"** (NeurIPS 2023 Datasets and Benchmarks Track; arXiv:2306.05685) — found that a strong judge model agrees with human preference roughly as often as humans agree with *each other* (over 80% on their benchmark), which is the headline result that makes the whole pattern viable at all. But the same paper names the specific, reproducible ways a judge goes wrong, and each has a specific mitigation:
+
+**Position bias.** In a pairwise comparison ("which of these two responses is better?"), the judge's verdict can shift depending on which response is shown first or second, independent of actual quality. **Mitigation:** run the comparison twice with the order swapped, and only trust a verdict that agrees both times; if the two runs disagree, treat it as a tie rather than trusting either single ordering.
+
+**Self-preference / self-enhancement bias.** A judge model tends to rate responses more favorably when they're written in a style similar to its own — not necessarily because they're better, but because the judge is partial to its own voice. **Mitigation:** where possible, use a different model family as the judge than the one being evaluated (or at minimum a different model generation), and treat agreement between two *different* judge models as stronger evidence than a high score from a single judge grading its own kind.
+
+**Verbosity bias.** Longer responses tend to score higher from an LLM judge even when they're not more correct or more complete — padding and hedging can look like thoroughness to a judge the same way it can to a rushed human grader. **Mitigation:** an explicit rubric line telling the judge length is not itself a merit, and periodically checking whether your judge's scores correlate with response length on cases where you know length shouldn't matter — a quick, cheap audit that catches this bias directly.
+
+**Limited reasoning ability.** The same paper flags that judges can struggle to reliably grade responses requiring genuine multi-step reasoning or deep domain expertise the judge itself doesn't reliably have — a judge can't catch an error it wouldn't catch if it had generated the response itself.
+
+**Calibration against a human-labeled gold set is the mitigation that covers all four at once.** Before trusting a judge on an entire suite, run it against 8-10 cases you've already scored by hand, and check agreement — exactly the move Model Evaluation's module used in passing and this module names as the actual methodology: if the judge disagrees with your own confident, by-hand read on cases you're sure about, the rubric or judge prompt is broken, not the candidate being graded. Re-run that calibration check whenever you change the rubric, the judge model, or the prompt template — a judge calibrated against one rubric version says nothing about its accuracy on the next one.
+
+## Cost, Latency, and Consistency: Choosing the Right Grader
+
+Three graders exist for any free-text-scoring problem, and picking between them is a real engineering tradeoff, not a default:
+
+**Rule-based / keyword matching.** Essentially free and instant — a regex or exact-string check. Perfectly consistent (the same input always gets the same verdict) but brittle: it can't tell "the mitochondria is the powerhouse of the cell" from "mitochondria power the cell" are the same claim, and it has zero ability to check whether an explanation is actually *coherent*, only whether certain tokens appear. Right tool when the space of acceptable answers is genuinely narrow and enumerable (a specific numeric answer, a required keyword in a password-strength check).
+
+**LLM-as-judge.** Costs one model call per grading event (real money and real latency — seconds, not milliseconds, and multiplied across however many submissions you grade) and is not perfectly consistent even at `temperature=0` across model versions or prompt tweaks. In exchange, it can genuinely assess meaning, catch paraphrase, and grade dimensions a keyword check can't touch at all (clarity, reasoning quality) — at a tiny fraction of the cost and turnaround of a human grader, and infinitely more scalable than one.
+
+**Human grading.** The most reliable per-item verdict available (assuming a competent, attentive grader) and the only option when the stakes are genuinely high-consequence (a certification exam, a hiring decision) — but it is slow, expensive at any real scale, and introduces its own inter-rater inconsistency that calibration-against-a-gold-set has to account for just as much as an LLM judge's does.
+
+The real-world pattern is rarely "pick one": keyword checks handle the easy, narrow cases for free; an LLM judge handles the open-ended middle at a cost that scales with usage but stays far below human grading; and human review gets reserved for the disputed cases a judge flags with low confidence, or for periodically re-auditing the judge itself. That triage is exactly the shape of this app's own paused decision — "self-graded now, rubric-authored judge later" is the same tradeoff, just paused at the point before the second grader gets built.
+
+## Exercise
+
+This exercise designs an LLM-as-judge prompt on paper. **Do not call any API** — there are no model credentials in this environment, and the point is the design, not an execution. Do not invent a fake "model output" and present it as something that actually ran; every artifact you produce here should be labeled as designed-but-not-executed.
+
+1. Pick one real, already-shipped `explain_back` question from this app's own content — for example `ai-ml-prompting/tier-4/agentic-ai-assisted-development-specs-context-and-review-at-scale/q8` ("Walk through, in your own words, the full worked cycle from this module for the late-fee-cap feature...") or `cs-foundations/tier-1/core-data-structures-i/q5` (the list-aliasing-bug explanation). Find it yourself with `grep -r '"type": "explain_back"' content/` if you want a different one.
+2. Author a real **binary pass/fail criteria list** rubric for it: enumerate the 3-6 specific claims a genuinely correct explanation must make (and, where relevant, specific misconceptions it must *not* state), the way the binary-rubric example earlier in this module does.
+3. Write the full judge prompt template you would send, following this module's structured-verdict pattern: the rubric, the candidate's `explain_back` response, and an explicit request for JSON output with a per-criterion verdict and an overall pass/fail.
+4. Write 2-3 sentences identifying which of this module's failure modes (position bias, self-preference, verbosity bias, limited reasoning) is *least* relevant to this specific grading task and which is *most* relevant, and why — a one-shot absolute judgment of a single response against a fixed checklist is not the same risk profile as a pairwise comparison, and your answer should show you understand why.
+5. Repeat steps 2-4 for a second `explain_back` question from a different track, and write one paragraph comparing the two rubrics: which one needed more criteria to pin down, and why — was it because the underlying concept is more subtle, or because the question itself was more loosely scoped?

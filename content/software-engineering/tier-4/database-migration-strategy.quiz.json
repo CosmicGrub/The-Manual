@@ -1,0 +1,122 @@
+[
+  {
+    "id": "software-engineering/tier-4/database-migration-strategy/q1",
+    "type": "multiple_choice",
+    "prompt": "A team renames a column with a single `ALTER TABLE ... RENAME COLUMN` and deploys new application code to a fleet of servers at the same time. Why does this break traffic even if the migration itself runs instantly with no lock?",
+    "choices": [
+      "RENAME COLUMN is not valid SQL in any production database engine",
+      "A rolling deploy means old and new application code run against the database simultaneously for a window of time, and the old code still expects the old column name the instant it's gone",
+      "Renaming a column always requires taking the entire database offline",
+      "Application servers cache the old schema forever and never see the new column"
+    ],
+    "correctIndex": 1
+  },
+  {
+    "id": "software-engineering/tier-4/database-migration-strategy/q2",
+    "type": "multiple_choice",
+    "prompt": "In the expand-contract pattern, what is the purpose of the 'migrate' phase specifically (as distinct from 'expand' and 'contract')?",
+    "choices": [
+      "It's when the old column or table is permanently deleted",
+      "It's when the new column is first created, before anything reads or writes it",
+      "It's the transition period where data is backfilled and both old and new shapes are kept in sync (dual-write), so neither old nor new code paths ever see missing data",
+      "It's a purely documentation step with no actual database changes"
+    ],
+    "correctIndex": 2
+  },
+  {
+    "id": "software-engineering/tier-4/database-migration-strategy/q3",
+    "type": "multiple_choice",
+    "prompt": "In the username-to-handle walkthrough, a row ('dave') is inserted with only `username` set, after the backfill already ran but before the dual-write app version was deployed. What does this demonstrate?",
+    "choices": [
+      "That SQLite silently corrupts data under concurrent writes",
+      "That a single backfill pass is not sufficient on its own \u2014 code must dual-write going forward, and the backfill must be re-run to sweep up rows created in the gap before dual-write went live",
+      "That NOT NULL constraints are enforced immediately regardless of migration phase",
+      "That the expand phase should always be skipped for simple renames"
+    ],
+    "correctIndex": 1
+  },
+  {
+    "id": "software-engineering/tier-4/database-migration-strategy/q4",
+    "type": "multiple_choice",
+    "prompt": "Why does `ALTER TABLE users ALTER COLUMN handle SET NOT NULL;` fail in SQLite, and what is the real, documented workaround?",
+    "choices": [
+      "SQLite has no ALTER COLUMN support for changing constraints; the real workaround is to rebuild the table (create the new shape, copy the data, drop the old table, rename the new one) inside one transaction",
+      "SQLite requires a paid license to add constraints to existing columns",
+      "NOT NULL constraints can only be added to brand-new, empty tables in any database engine",
+      "The fix is to run VACUUM before the ALTER TABLE statement"
+    ],
+    "correctIndex": 0
+  },
+  {
+    "id": "software-engineering/tier-4/database-migration-strategy/q5",
+    "type": "multiple_choice",
+    "prompt": "According to Prisma's own documentation, what does `prisma db push` NOT do that `prisma migrate dev` does?",
+    "choices": [
+      "db push cannot connect to SQLite databases at all",
+      "db push does not generate migration files or update a migrations-tracking table, so it keeps no history of the changes it made",
+      "db push cannot create new tables, only modify existing ones",
+      "db push always deletes all existing data before applying any change"
+    ],
+    "correctIndex": 1
+  },
+  {
+    "id": "software-engineering/tier-4/database-migration-strategy/q6",
+    "type": "multiple_choice",
+    "prompt": "A team prototypes a schema with `prisma db push`, then later tries to formalize it with `prisma migrate dev`. What does Prisma's documented behavior warn will likely happen?",
+    "choices": [
+      "Prisma automatically converts every db push change into a matching migration file with no data loss",
+      "Prisma detects drift between the untracked db push changes and the migration history, and its recommended fix is a reset that results in total data loss",
+      "Nothing \u2014 db push and migrate dev always stay perfectly in sync automatically",
+      "migrate dev silently ignores the schema and does nothing"
+    ],
+    "correctIndex": 1
+  },
+  {
+    "id": "software-engineering/tier-4/database-migration-strategy/q7",
+    "type": "multiple_choice",
+    "prompt": "A column declared `INTEGER` in SQLite is observed to store the values 1999.5, 'free', and 2500 without any insert failing. What does this illustrate about migrating that column to Postgres?",
+    "choices": [
+      "SQLite's manifest typing doesn't enforce the declared type, so values a real type-checked engine like Postgres would reject may already be silently present \u2014 a migration script should validate/coerce these before loading them into a strict integer column",
+      "Postgres will automatically detect and fix any malformed values during import with no validation needed",
+      "This is a sign the SQLite database is corrupted and must be rebuilt from scratch",
+      "INTEGER columns behave identically across all database engines, so no action is needed"
+    ],
+    "correctIndex": 0
+  },
+  {
+    "id": "software-engineering/tier-4/database-migration-strategy/q8",
+    "type": "multiple_choice",
+    "prompt": "After deleting the row with the highest `INTEGER PRIMARY KEY` id in a SQLite table (without AUTOINCREMENT) and inserting a new row, the new row reuses the deleted id instead of getting a higher one. Why does this matter for a migration to Postgres?",
+    "choices": [
+      "It doesn't matter \u2014 Postgres SERIAL/IDENTITY sequences behave identically and also reuse deleted ids",
+      "SQLite's rowid-based INTEGER PRIMARY KEY can reuse a freed id, while Postgres's SERIAL/IDENTITY sequences never reissue a value once used \u2014 code that assumes ids only increase, or external references built on old ids, should be checked before relying on the same id space post-migration",
+      "It means the SQLite database must be migrated using db push, never a versioned migration tool",
+      "It means every table must use a UUID primary key before any migration can be attempted"
+    ],
+    "correctIndex": 1
+  },
+  {
+    "id": "software-engineering/tier-4/database-migration-strategy/q9",
+    "type": "multiple_choice",
+    "prompt": "This project's own MASTERFILE.md documents deferring a Postgres migration because 'the app uses prisma db push, not prisma migrate, so a provider switch moves schema shape but not rows.' What does this mean in practice if someone flipped the schema's provider to postgresql and ran db push today?",
+    "choices": [
+      "It would automatically copy every row from the SQLite file into the new Postgres database",
+      "It would produce a structurally correct but completely empty Postgres database \u2014 the existing profiles, quiz attempts, and progress rows in the SQLite file would not be there, because db push only creates schema shape, not data",
+      "It would fail immediately because Prisma cannot target Postgres from a SQLite-based schema",
+      "It would merge the SQLite and Postgres databases into a single hybrid store"
+    ],
+    "correctIndex": 1
+  },
+  {
+    "id": "software-engineering/tier-4/database-migration-strategy/q10",
+    "type": "multiple_choice",
+    "prompt": "Why is 'just run the down migration' often unsafe as a production rollback strategy, and what does this lesson recommend instead?",
+    "choices": [
+      "Down migrations are always syntactically invalid, so the recommendation is to never write them",
+      "The database keeps changing after the up migration runs, so a down migration may have no way to recover data created in the new shape (e.g., restoring a dropped column with no value to restore); the safer pattern is shipping migrations that keep every phase backward-compatible with the previous app version, and rolling forward with a new corrective migration rather than backward",
+      "Down migrations should be run twice to guarantee they fully reverse the change",
+      "Rollback is never necessary if you always use a declarative, state-based migration tool"
+    ],
+    "correctIndex": 1
+  }
+]

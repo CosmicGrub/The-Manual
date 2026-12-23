@@ -8,7 +8,7 @@ This track takes a learner from "what even is a token" to genuine AI/ML expertis
 
 **How this transfers across platforms (PC/mobile/web/embedded):** Every tier maps onto real, shippable software across platforms, not just notebooks. Tier 0/1's API literacy (auth, .env secrets, rate limits, cost tracking) is identical whether the eventual client is a Windows/macOS/Linux desktop app, a web frontend, or a mobile app calling the same REST endpoint — the AI backend doesn't care what OS is asking. Tier 2's "build a small LLM-powered CLI/app" checkpoint is deliberately platform-agnostic so it can be re-skinned later (in the Platforms track) as an Electron desktop app, a web app, or wrapped into a mobile app shell. Tier 3's RAG/agent pipeline is the pattern behind virtually every real cross-platform AI feature shipped today (in-app assistants, doc Q&A, copilots) — the vector store and retrieval logic live server-side once and serve web, iOS, Android, and desktop clients identically. Tier 4 is where platform constraints get real: quantization (int8/int4) and small-model serving are exactly what let a model run on-device on a phone or laptop instead of requiring a cloud call — the direct bridge to on-device inference stacks like Core ML, TensorFlow Lite, ONNX Runtime Mobile, and llama.cpp/Ollama for local desktop inference, and to the Hardware track's explanation of why GPUs/NPUs/unified memory matter for both training and on-device inference at all. Tier 5's research skills (reproducing results, designing evals) are exactly the skills needed to evaluate whether a given model is even viable for a given platform's constraints (latency, memory, battery, offline capability) before committing an architecture to it. In short: this track supplies the "brain," the Platforms track supplies the "body" it gets embedded in, and the Hardware track explains the physical constraints both have to respect.
 
-**Supplementary Foundations (opt-in, see MASTERFILE.md §3.9):** 33 of this track's 37 lessons now carry optional math/history/science context — the real history behind ML math (Widrow and Hoff's 1960 gradient-descent machine, the Eckart-Young theorem that explains why LoRA fine-tuning works), AI's own past (the 1956 Dartmouth Workshop, the Perceptron's first AI winter), and the statistics underneath evaluation (Fisher's p-value, the 2015 replication crisis). Off by default; toggle it from the dashboard or `/tracks/ai-ml-prompting/foundations`.
+**Supplementary Foundations (opt-in, see MASTERFILE.md §3.9):** 34 of this track's 39 lessons now carry optional math/history/science context — the real history behind ML math (Widrow and Hoff's 1960 gradient-descent machine, the Eckart-Young theorem that explains why LoRA fine-tuning works), AI's own past (the 1956 Dartmouth Workshop, the Perceptron's first AI winter), and the statistics underneath evaluation (Fisher's p-value, the 2015 replication crisis). Off by default; toggle it from the dashboard or `/tracks/ai-ml-prompting/foundations`.
 
 ---
 
@@ -93,7 +93,7 @@ _For the math spine itself (linear algebra, probability, calculus, information t
 
 **Goal:** Apply the fundamentals independently: train and evaluate real classical ML models (regression, classification, clustering) on real datasets with scikit-learn, get a first working feel for neural networks, and — central to this track's AI-literacy mission — start building actual software against LLM APIs instead of just chatting with them. No more guided-notebook hand-holding; projects are specified by outcome, not by step-by-step instructions.
 
-**Modules** (~68h):
+**Modules** (~78h):
 
 - **Classical ML with scikit-learn** — ~16h: Linear/logistic regression, decision trees, random forests, k-NN, Train/test/validation splits and cross-validation, Confusion matrix, precision/recall/F1, ROC-AUC, Choosing a model and metric for a given problem
 - **Feature Engineering & Data Prep** — ~10h: Handling missing data, Categorical encoding, Scaling and normalization (and why order matters vs. data leakage), L1/L2 regularization as an overfitting fix
@@ -101,6 +101,7 @@ _For the math spine itself (linear algebra, probability, calculus, information t
 - **Intro to Neural Networks** — ~14h: The perceptron and the multi-layer perceptron, Activation functions, Forward pass and backprop intuition (full derivation deferred to Tier 3), Training a small network in PyTorch
 - **Building with LLM APIs** — ~12h: Calling Anthropic/OpenAI APIs programmatically, Streaming responses, Managing multi-turn conversation state, Structured outputs and function/tool calling basics, Cost and rate-limit management
 - **Prompt Engineering Craft II** — ~8h: Prompt chaining, Self-consistency (sampling multiple times and aggregating), Structured output schemas (JSON schema validation), Building a simple prompt-evaluation harness
+- **Recommendation Systems & Personalization** — ~10h: Collaborative filtering (user-based and item-based) vs. content-based filtering and each one's cold-start problem, Matrix factorization basics (the real idea behind the Netflix Prize), Evaluation with precision@k and recall@k, Building and evaluating a real small collaborative-filtering recommender over a toy dataset
 
 **Quizzes / assessment:**
 
@@ -126,6 +127,8 @@ _For the math spine itself (linear algebra, probability, calculus, information t
 - [Kaggle Learn — Intro to Machine Learning / Intermediate ML / Feature Engineering](https://www.kaggle.com/learn) — Free micro-courses with hands-on notebooks, directly matched to this tier's modules.
 - [Anthropic Docs — Tool Use (Function Calling)](https://docs.anthropic.com/en/docs/build-with-claude/tool-use) — Official reference for the LLM-API module's function/tool-calling section.
 - [PyTorch — 60 Minute Blitz](https://pytorch.org/tutorials/beginner/deep_learning_60min_blitz.html) — Official tutorial; enough to train the Tier 2 intro neural network.
+- [Matrix Factorization Techniques for Recommender Systems](https://gwern.net/doc/ai/tabular/2009-koren.pdf) — Koren, Bell & Volinsky's widely-cited 2009 IEEE *Computer* paper, written out of the Netflix Prize, defining the latent-factor technique the Recommendation Systems module implements by hand.
+- [Google — Recommendation Systems (Machine Learning Crash Course)](https://developers.google.com/machine-learning/recommendation) — Free, official Google Developers course covering collaborative filtering, content-based filtering, and retrieval at production scale.
 
 ---
 
@@ -173,7 +176,7 @@ _For the math spine itself (linear algebra, probability, calculus, information t
 
 **Goal:** Specialize toward production-grade AI engineering: fine-tune models efficiently (LoRA/QLoRA), build real evaluation and red-teaming harnesses instead of trusting vibes, understand inference-time performance (quantization, KV-cache, serving frameworks) well enough to make architecture-level tradeoffs, run lightweight MLOps like a professional, and close the agentic-development loop — using coding agents responsibly means writing specs precise enough to implement correctly and reviewing what they produce at scale, not just orchestrating them. Deep hardware internals (GPU microarchitecture, memory hierarchies) are treated LIGHTLY here on purpose — that is the Hardware & Computer Systems track's job; this tier goes only as deep into hardware as needed to reason about inference cost and deployment tradeoffs.
 
-**Modules** (~102h):
+**Modules** (~110h):
 
 - **Fine-Tuning & Parameter-Efficient Methods** — ~16h: Full fine-tuning vs. LoRA/QLoRA, Instruction tuning, RLHF and DPO, conceptually, Curating a fine-tuning dataset
 - **Model Evaluation, Red-Teaming & Safety** — ~14h: Building eval harnesses and benchmarks, Measuring hallucination rate, Adversarial prompting / jailbreak testing, Bias and fairness evaluation, Responsible AI frameworks (NIST AI RMF, Constitutional AI)
@@ -183,6 +186,7 @@ _For the math spine itself (linear algebra, probability, calculus, information t
 - **Advanced Prompt Engineering & Agentic Systems** — ~12h: Multi-agent orchestration, Tool-use reliability patterns, Long-context strategies and prompt compression, Structured planning (ReAct, Reflexion, Tree-of-Thought)
 - **Agentic AI-Assisted Development: Specs, Context Engineering, and Reviewing AI-Generated Code at Scale** — ~14h: the direct continuation of this tier's own agentic-systems module — context engineering named and synthesized as its own discipline (retroactively naming decisions the track has already been making piecemeal, plus genuinely new ground: how much of a file to put in a coding agent's context, and the real cost of too much); spec-driven development (acceptance criteria, explicit non-goals, file/interface boundaries, contrasted with vague prompting); reviewing AI-generated diffs at scale (triage strategy, why a weakened or deleted test is the single highest-signal red flag, verifying claims instead of reading every line) — explicitly distinct from Reading Real Code's quiz-only coverage of disclosing *your own* agent use; a worked spec-to-review cycle; and why a critic agent (from this tier's own four-agent pipeline example) mitigates but doesn't replace human review at scale
 - **AI Governance, Ethics & Risk Management** — ~10h: UNESCO's Recommendation on the Ethics of AI (2021) and its 4 values/10 principles in full, the EU AI Act's binding four-tier risk structure (unacceptable/high/limited/minimal risk) with real obligations and timelines, NIST AI RMF 1.0's complete 19-category breakdown across Govern/Map/Measure/Manage, Model Cards and Datasheets for Datasets as the concrete documentation artifacts "govern" actually produces, grounded throughout in a real documented AI governance failure (the Dutch childcare benefits algorithm scandal)
+- **LLM-as-Judge: Rubric-Based Automated Grading** — ~8h: the general pattern of using one LLM call to grade another response against a rubric with a structured, parseable verdict; binary pass/fail criteria lists vs. analytic multi-dimension rubrics vs. holistic single-score rubrics and their consistency/cost tradeoffs; known judge failure modes from the real literature (position bias, self-preference bias, verbosity bias, limited reasoning) and calibration against a human-labeled gold set as the mitigation; cost/latency/consistency tradeoffs against human grading and rule-based keyword grading; distinct from this tier's own Model Evaluation module (which used one judge call narrowly, in passing) and from Software Engineering Tier 4's Eval-Driven Development (ranking/pricing/matching decisions, not free-text grading)
 
 **Quizzes / assessment:**
 
@@ -221,6 +225,7 @@ _For the math spine itself (linear algebra, probability, calculus, information t
 - [Microsoft Learn — Explore Responsible AI](https://learn.microsoft.com/en-us/training/modules/responsible-ai/) — Free Microsoft Learn module covering responsible-AI practices, deepfake/copyright concerns, and the global implications of human-AI interaction.
 - [Anthropic — Claude Code: Best Practices for Agentic Coding](https://www.anthropic.com/engineering/claude-code-best-practices) — Official, free engineering write-up on spec-driven workflows and reviewing agent-produced code, directly relevant to this module's newest module.
 - [Simon Willison's Weblog — AI-assisted programming](https://simonwillison.net/tags/ai-assisted-programming/) — Free, widely-cited, practitioner-level writing on working with and reviewing coding-agent output.
+- [Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena](https://arxiv.org/abs/2306.05685) — Zheng et al.'s NeurIPS 2023 paper measuring LLM-judge agreement with human preference and naming the position, self-enhancement, and verbosity biases this tier's LLM-as-Judge module teaches.
 
 ---
 

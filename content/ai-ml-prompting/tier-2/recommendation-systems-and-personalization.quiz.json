@@ -1,0 +1,98 @@
+[
+  {
+    "id": "ai-ml-prompting/tier-2/recommendation-systems-and-personalization/q1",
+    "type": "multiple_choice",
+    "prompt": "A brand-new movie was added to a catalog an hour ago and has zero ratings. A brand-new user just signed up and has rated nothing yet. Which statement about cold start is correct?",
+    "choices": [
+      "Collaborative filtering handles the new item fine but content-based filtering cannot handle the new user",
+      "Content-based filtering can recommend the new item immediately using its known features, but both methods struggle with the new user since there is no history to build a profile or find correlations from",
+      "Neither approach can ever recommend a new item or a new user under any circumstances",
+      "Collaborative filtering solves both problems automatically once the item-item similarity matrix is computed"
+    ],
+    "correctIndex": 1
+  },
+  {
+    "id": "ai-ml-prompting/tier-2/recommendation-systems-and-personalization/q2",
+    "type": "multiple_choice",
+    "prompt": "In item-based collaborative filtering, why does the module mean-center each user's ratings (subtract their own average) before computing item-item cosine similarity?",
+    "choices": [
+      "It makes the matrix smaller and faster to compute",
+      "Two users with identical relative taste but different rating baselines (one always rates high, one always rates low) would otherwise look falsely dissimilar; removing each user's own mean isolates the relative pattern that actually signals shared taste",
+      "Mean-centering is only needed when ratings are on a 1-10 scale instead of 1-5",
+      "It converts the collaborative filtering approach into a content-based approach"
+    ],
+    "correctIndex": 1
+  },
+  {
+    "id": "ai-ml-prompting/tier-2/recommendation-systems-and-personalization/q3",
+    "type": "multiple_choice",
+    "prompt": "Matrix factorization predicts an unrated entry `R[u, i]` as which of the following?",
+    "choices": [
+      "The raw average of every rating in the dataset",
+      "The dot product of that user's learned latent-factor vector and that item's learned latent-factor vector, i.e. the (u, i) entry of P @ Q.T",
+      "A weighted average of only the other ratings that user has already given",
+      "The cosine similarity between the user's and item's raw rating vectors"
+    ],
+    "correctIndex": 1
+  },
+  {
+    "id": "ai-ml-prompting/tier-2/recommendation-systems-and-personalization/q4",
+    "type": "multiple_choice",
+    "prompt": "What did BellKor's Pragmatic Chaos actually win in the Netflix Prize, and roughly when?",
+    "choices": [
+      "A patent on matrix factorization, awarded in 2006",
+      "The $1,000,000 grand prize in September 2009, for improving on Netflix's own Cinematch algorithm's prediction accuracy by just over 10% on a held-out rating dataset",
+      "A job offer from Netflix with no cash prize, awarded in 2006",
+      "A $1,000,000 prize for building the fastest-running recommendation algorithm, regardless of accuracy"
+    ],
+    "correctIndex": 1
+  },
+  {
+    "id": "ai-ml-prompting/tier-2/recommendation-systems-and-personalization/q5",
+    "type": "multiple_choice",
+    "prompt": "A recommender's top-10 list for a user contains 3 items the user actually likes and 7 the user doesn't care about, out of 12 total relevant items that exist for that user across the whole catalog. What are precision@10 and recall@10?",
+    "choices": [
+      "Precision@10 = 3/12, Recall@10 = 3/10",
+      "Precision@10 = 3/10, Recall@10 = 3/12",
+      "Precision@10 = 10/12, Recall@10 = 12/10",
+      "Precision@10 and recall@10 are both always equal to each other by definition"
+    ],
+    "correctIndex": 1
+  },
+  {
+    "id": "ai-ml-prompting/tier-2/recommendation-systems-and-personalization/q6",
+    "type": "multiple_choice",
+    "prompt": "Why does a recommender system evaluated on a tiny 6-user, 6-item toy dataset tend to show misleadingly perfect-looking recall?",
+    "choices": [
+      "Small datasets always have more noise than large ones, which inflates recall",
+      "With very few candidate items and only one held-out relevant item per user, there are too few competing items for the held-out favorite to get crowded out of a short top-k list, so recovering it is close to guaranteed regardless of how good the method really is",
+      "Recall cannot be computed at all on datasets smaller than 1,000 users",
+      "Mean-centering artificially increases recall on small datasets"
+    ],
+    "correctIndex": 1
+  },
+  {
+    "id": "ai-ml-prompting/tier-2/recommendation-systems-and-personalization/q7",
+    "type": "multiple_choice",
+    "prompt": "How does NDCG (taught in Software Engineering Tier 4's Eval-Driven Development module) extend beyond what precision@k and recall@k measure?",
+    "choices": [
+      "NDCG only works for collaborative filtering, never for content-based filtering",
+      "NDCG additionally rewards *where* in the ranked list a relevant item appears and supports graded (not just binary) relevance, rather than only checking whether relevant items appear anywhere in the top-k set",
+      "NDCG replaces the need for a held-out test set entirely",
+      "NDCG is identical to recall@k but computed on training data instead of test data"
+    ],
+    "correctIndex": 1
+  },
+  {
+    "id": "ai-ml-prompting/tier-2/recommendation-systems-and-personalization/q8",
+    "type": "multiple_choice",
+    "prompt": "This app's own shipped 'adaptive sequencing' feature walks a learner's own tiers in order and suggests the first non-mastered lesson, using no cross-learner usage data. Why is this NOT an example of collaborative filtering?",
+    "choices": [
+      "It is secretly collaborative filtering, just implemented differently",
+      "Collaborative filtering requires correlating patterns across many users' behavior; this feature only ever looks at one learner's own progress against a fixed rule, which is why it could ship before any real multi-session usage history existed to tune a usage-data-driven version against",
+      "It is an example of content-based filtering because lessons have titles",
+      "Adaptive sequencing and collaborative filtering are two names for exactly the same algorithm"
+    ],
+    "correctIndex": 1
+  }
+]

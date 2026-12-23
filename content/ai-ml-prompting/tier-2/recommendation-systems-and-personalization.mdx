@@ -1,0 +1,258 @@
+---
+trackId: ai-ml-prompting
+tier: 2
+title: "Recommendation Systems & Personalization"
+order: 7
+estimatedHours: 10
+slug: recommendation-systems-and-personalization
+---
+
+# Recommendation Systems & Personalization
+
+Every "you might also like" row, every "because you watched X," every adaptive learning app that decides what to show you next, is some version of the same question: given what this person (and people like them) have done before, what should they see now? This app you're learning from has its own real version of that question. Its dashboard already ships a **deterministic adaptive-sequencing feature** — walk a learner's tiers in order, find the first lesson that isn't solidly mastered, suggest it next. That shipped because it needed no usage data: it's pure rule-following over one learner's own progress. The genuinely "research-backed, usage-data-tuned" version — the one that would say "learners who struggled with gradient descent the way you did usually benefit from redoing the linear-algebra module first" — is deliberately *not* built yet, for an honest reason: that version needs real cross-learner usage history to tune against, and this app doesn't have enough of it yet. That gap is exactly this module's subject. Recommendation is the general technique for turning "lots of people's past behavior" into "a good guess for this one person," and it's one of the most economically important and intellectually clean pieces of applied ML there is — Amazon's product recommendations, Spotify's Discover Weekly, and Netflix's entire homepage all run on direct descendants of the ideas below.
+
+## Two Ways to Guess What Someone Will Like
+
+There are exactly two kinds of signal you can build a recommendation on, and almost every real system is some blend of them.
+
+**Content-based filtering** looks at *item features* and a *user's own history*. If you know a movie's genre, cast, and runtime, and you know a user rated five sci-fi thrillers highly and one romantic comedy poorly, you can build that user's "taste profile" as a weighted average of the features of things they liked, then recommend new items whose features are closest to that profile. This only ever needs one user's own data — it never looks at anyone else. Concretely: represent each item as a feature vector, build a user profile by averaging the feature vectors of items they rated, weighted by how much they liked each one, then score an unrated item by cosine similarity between its feature vector and the user's profile.
+
+```python
+import numpy as np
+
+items = ["Inception", "Up", "The Office", "Parasite", "Shrek", "Her"]
+# hand-labeled genre features: [sci-fi, animation, comedy, drama, thriller]
+features = np.array([
+    [1, 0, 0, 1, 1],   # Inception
+    [0, 1, 1, 1, 0],   # Up
+    [0, 0, 1, 0, 0],   # The Office
+    [0, 0, 0, 1, 1],   # Parasite
+    [0, 1, 1, 0, 0],   # Shrek
+    [1, 0, 0, 1, 0],   # Her
+], dtype=float)
+
+# Ana rated everything except "The Office"
+ana_ratings = {0: 5, 1: 2, 3: 5, 4: 1, 5: 4}  # Inception, Up, Parasite, Shrek, Her
+rated_idx = list(ana_ratings.keys())
+weights = np.array([ana_ratings[i] for i in rated_idx])
+profile = (weights[:, None] * features[rated_idx]).sum(axis=0) / weights.sum()
+
+def cosine(a, b):
+    return float(a @ b / (np.linalg.norm(a) * np.linalg.norm(b)))
+
+print("Ana's profile [sci-fi, animation, comedy, drama, thriller]:", np.round(profile, 2))
+print("Content-based score for unrated 'The Office':", round(cosine(profile, features[2]), 3))
+```
+
+```
+Ana's profile [sci-fi, animation, comedy, drama, thriller]: [0.53 0.18 0.18 0.94 0.59]
+Content-based score for unrated 'The Office': 0.141
+```
+
+A low score, correctly: Ana's profile leans heavily drama/thriller/sci-fi, and `The Office` is pure comedy with nothing else — the cosine similarity between her profile and its feature vector is small. That's the whole mechanism: no other user was ever consulted.
+
+**Collaborative filtering** flips this entirely: it ignores item content and looks only at the *pattern of who liked what*. If Ana and Bo have rated five movies almost identically, and Bo loved a sixth movie Ana hasn't seen, collaborative filtering bets Ana will too — purely from the correlation in their rating behavior, with zero knowledge of what either movie is actually about. This is the approach behind the famous "people who bought X also bought Y," and it's what the rest of this module builds and runs for real.
+
+**The cold-start problem, and why it's opposite for each.** Collaborative filtering is helpless for a brand-new item that nobody has rated yet (no co-rating pattern exists) and nearly as helpless for a brand-new user with no rating history (nothing to correlate against). Content-based filtering doesn't have the new-*item*problem — a new movie's genre tags are known the moment it's catalogued, so it can be recommended immediately — but it still struggles with a new *user*: with no ratings yet, there's no profile to build. In production, this is exactly why real systems blend both: content-based signal covers the gap while an item or user is too new for collaborative signal to exist, and collaborative signal takes over once enough interaction data accumulates. (This app's own adaptive sequencing sidesteps the whole problem by staying purely rule-based *per learner* — it was never trying to do cross-learner collaborative filtering in the first place, which is precisely why it didn't need to wait for a cold-start solution to ship something useful now.)
+
+## Collaborative Filtering, For Real: A Tiny Item-Based Recommender
+
+Build a small rating matrix by hand — 6 users, 6 movies, ratings 1-5, `0` meaning "not rated" — and implement **item-based collaborative filtering**: for a target item, find the other items most similar to it (by how similarly users rated them), then predict a user's rating on the target as a similarity-weighted average of their ratings on those similar items.
+
+```python
+import numpy as np
+
+users = ["Ana", "Bo", "Cy", "Dee", "Ezra", "Fay"]
+items = ["Inception", "Up", "The Office", "Parasite", "Shrek", "Her"]
+
+R = np.array([
+    [5, 2, 0, 5, 1, 4],   # Ana:  sci-fi/drama fan, dislikes comedy
+    [4, 1, 0, 5, 0, 5],   # Bo:   similar taste to Ana
+    [1, 5, 5, 0, 5, 0],   # Cy:   comedy fan
+    [2, 4, 4, 1, 5, 0],   # Dee:  comedy fan, similar to Cy
+    [5, 0, 1, 4, 0, 5],   # Ezra: similar to Ana/Bo
+    [0, 5, 4, 1, 4, 0],   # Fay:  similar to Cy/Dee
+], dtype=float)
+n_users, n_items = R.shape
+
+def mean_center(R):
+    user_means = np.array([R[u, R[u] > 0].mean() if (R[u] > 0).any() else 0 for u in range(n_users)])
+    Rc = np.zeros_like(R)
+    for u in range(n_users):
+        for i in range(n_items):
+            if R[u, i] > 0:
+                Rc[u, i] = R[u, i] - user_means[u]
+    return Rc, user_means
+
+def cosine_sim(a, b):
+    mask = (a != 0) & (b != 0)   # only compare where both have ratings
+    if mask.sum() == 0:
+        return 0.0
+    a, b = a[mask], b[mask]
+    denom = np.linalg.norm(a) * np.linalg.norm(b)
+    return float(np.dot(a, b) / denom) if denom > 0 else 0.0
+
+Rc, user_means = mean_center(R)
+item_sim = np.array([[cosine_sim(Rc[:, i], Rc[:, j]) for j in range(n_items)] for i in range(n_items)])
+print("Item-item similarity (mean-centered ratings):")
+print(np.round(item_sim, 2))
+```
+
+```
+Item-item similarity (mean-centered ratings):
+[[ 1.   -0.57 -0.7   0.82 -0.79  0.74]
+ [-0.57  1.    0.88 -0.81  0.85 -1.  ]
+ [-0.7   0.88  1.   -0.38  0.92 -1.  ]
+ [ 0.82 -0.81 -0.38  1.   -0.81  0.74]
+ [-0.79  0.85  0.92 -0.81  1.   -1.  ]
+ [ 0.74 -1.   -1.    0.74 -1.    1.  ]]
+```
+
+Mean-centering each user's ratings before comparing matters for the same reason it mattered nowhere near as obviously in Feature Engineering's scaling discussion: a user who rates everything a 5 and a user who rates everything a 3 might have *identical taste* (always ranking the same movies highest relative to their own scale), and raw cosine similarity would miss that entirely by treating their different baselines as a taste difference. Subtracting each user's own mean rating before comparing removes that baseline and leaves only the *relative* pattern — which is the actual signal collaborative filtering needs.
+
+Now predict a real unrated entry. Fay (index 5) never rated `Inception` (index 0):
+
+```python
+def predict_item_based(u, i, k=2):
+    rated_items = [j for j in range(n_items) if R[u, j] > 0 and j != i]
+    sims = sorted([(item_sim[i, j], j) for j in rated_items if item_sim[i, j] > 0], reverse=True)[:k]
+    if not sims:
+        return user_means[u]
+    num = sum(s * R[u, j] for s, j in sims)
+    den = sum(s for s, j in sims)
+    return num / den if den > 0 else user_means[u]
+
+pred = predict_item_based(5, 0, k=2)
+print(f"Predicted Fay's rating for 'Inception' = {pred:.2f} (her mean rating = {user_means[5]:.2f})")
+```
+
+```
+Predicted Fay's rating for 'Inception' = 1.00 (her mean rating = 3.50)
+```
+
+The prediction (1.00) sits well below Fay's own average (3.50) — correctly, since `Inception`'s two most similar items to Fay's taste profile are ones she rated low, and nothing in the computation ever looked at what `Inception` is actually *about*. That's the entire point: the number comes purely from the correlation structure of six strangers' ratings.
+
+## Matrix Factorization: The Idea Behind the Netflix Prize
+
+Item-based CF above computes similarity directly from the raw (sparse) rating matrix, which gets expensive and noisy as the matrix grows to millions of users and items. **Matrix factorization** takes a different approach: assume every user and every item can be described by a small number of latent (hidden, never explicitly named) factors — maybe one factor roughly tracks "how sci-fi," another "how comedic" — and find a user-factor matrix `P` and an item-factor matrix `Q` such that `P @ Q.T` reconstructs the known ratings as closely as possible. Unrated entries of that reconstructed matrix *are* the predictions. This is the real idea underneath **the Netflix Prize**: launched October 2, 2006, Netflix offered $1,000,000 to the first team that improved its own Cinematch algorithm's prediction accuracy (RMSE) by 10% on a held-out 100M+ rating dataset of real Netflix users. The prize was awarded September 21, 2009, to team **BellKor's Pragmatic Chaos** (a merger of three competing teams — BellKor, Big Chaos, and Pragmatic Theory), whose winning entry reached a 10.06% improvement, and whose approach — like essentially every top competitor's — was built around exactly this kind of latent-factor matrix factorization, blended with other models. Simon Funk's 2006 blog post describing a simple gradient-descent factorization approach (independently converging on the same core idea Koren, Bell, and Volinsky later formalized in their widely-cited 2009 IEEE *Computer* paper, "Matrix Factorization Techniques for Recommender Systems") became one of the competition's most influential open write-ups precisely because it showed the core trick could be implemented in a few dozen lines, without any of the exotic machinery people assumed a million-dollar algorithm would need.
+
+Here's that core trick, trained with plain gradient descent on the same rating matrix from above — `n_factors = 2` latent dimensions, updating `P` and `Q` only on the entries that actually have ratings, with L2 regularization to keep the factors from overfitting to noise in so little data:
+
+```python
+np.random.seed(0)
+mask = R > 0
+n_factors = 2
+lr, reg = 0.02, 0.05
+P = np.random.normal(0, 0.1, (n_users, n_factors))
+Q = np.random.normal(0, 0.1, (n_items, n_factors))
+
+def rmse():
+    err = (R - P @ Q.T)[mask]
+    return np.sqrt(np.mean(err ** 2))
+
+print(f"RMSE before training: {rmse():.4f}")
+for epoch in range(300):
+    for u in range(n_users):
+        for i in range(n_items):
+            if R[u, i] == 0:
+                continue
+            err = R[u, i] - P[u] @ Q[i]
+            P[u] += lr * (err * Q[i] - reg * P[u])
+            Q[i] += lr * (err * P[u] - reg * Q[i])
+    if epoch in (0, 9, 49, 149, 299):
+        print(f"epoch {epoch+1:3d}: RMSE = {rmse():.4f}")
+```
+
+```
+RMSE before training: 3.9281
+epoch   1: RMSE = 3.9227
+epoch  10: RMSE = 2.7742
+epoch  50: RMSE = 1.4879
+epoch 150: RMSE = 0.3468
+epoch 300: RMSE = 0.3231
+```
+
+RMSE on the known ratings drops from 3.93 (two freshly-initialized random factor matrices) to 0.32 over 300 epochs — the factorization is genuinely learning a low-dimensional structure that reconstructs the *known* ratings well. Printing `P @ Q.T` in full shows what it predicts for the *unknown* ones, which is the actual point:
+
+```python
+print(np.round(P @ Q.T, 2))
+```
+
+```
+[[ 4.53  1.76 -0.23  4.61  0.97  4.57]
+ [ 4.55  1.18 -0.88  4.84  0.35  4.48]
+ [ 1.05  4.87  4.9  -0.5   5.01  1.92]
+ [ 2.09  4.49  3.98  0.83  4.4   2.82]
+ [ 4.62  2.97  1.08  4.28  2.26  4.88]
+ [ 2.27  4.48  3.88  1.04  4.35  2.98]]
+```
+
+Ana's reconstructed score for her one unrated item, `The Office` (column index 2), is `-0.23` — strongly negative, agreeing with both the content-based score (0.141, near zero) and plain intuition about a drama/thriller fan and a sitcom. Three completely different methods (content features, item-based CF, matrix factorization) converging on "Ana probably won't like this" is exactly the kind of agreement that makes you trust a recommender's output, the same way three different classifiers agreeing is stronger evidence than any one alone. Note the connection back to Unsupervised Learning's PCA material: PCA factorizes a *dense*, fully-observed feature matrix into orthogonal components; this factorizes a *sparse*, mostly-unobserved ratings matrix, trained only against the cells that exist. Same underlying linear-algebra move (decompose a matrix into a product of two smaller ones), applied to a fundamentally different data shape.
+
+## Evaluating a Recommender: Precision@k and Recall@k
+
+A recommender doesn't output one prediction, it outputs a *ranked list* — "here are your top 5" — so you evaluate it on whether the *right* items land in that list, not on raw rating-prediction error alone. Two metrics do this directly:
+
+- **Precision@k** — of the `k` items recommended, what fraction were actually relevant (the user genuinely liked or interacted with them)? High precision means you're not wasting the user's attention on misses.
+- **Recall@k** — of all the items that were actually relevant, what fraction did your top-`k` list manage to surface? High recall means you're not missing good recommendations by only looking at the top handful.
+
+These trade off exactly like precision and recall did for classification back in Classical ML — a list of every single item in the catalog gets perfect recall and terrible precision; a list of one item you're maximally sure about gets high precision but can easily miss other things the user would have loved. **NDCG (Normalized Discounted Cumulative Gain)** — already covered in Software Engineering Tier 4's Eval-Driven Development module — extends this further by also rewarding *where* in the ranked list a relevant item lands, not just whether it's in the top `k` at all; that's the metric to reach for once "relevant" isn't just binary. This module stops at precision@k/recall@k deliberately, since they're the right starting metric for a binary "did they like it or not" signal like the one in the toy dataset below, and because Eval-Driven Development already owns teaching the ranked, graded-relevance case in depth — no need to re-teach it here.
+
+Evaluate the item-based recommender from above with a real leave-one-out test: for each user, hide their highest-rated item (treat it as the one "relevant" held-out item), rebuild recommendations from everything else, and check whether the hidden item reappears in their top-3 list.
+
+```python
+def predict(u, i, R, S, means, k=2):
+    rated = [j for j in range(n_items) if R[u, j] > 0 and j != i]
+    sims = sorted([(S[i, j], j) for j in rated if S[i, j] > 0], reverse=True)[:k]
+    if not sims:
+        return means[u]
+    num = sum(s * R[u, j] for s, j in sims)
+    den = sum(s for s, j in sims)
+    return num / den if den > 0 else means[u]
+
+def recommend_top_k(u, R, S, means, k_items=3):
+    unrated = [i for i in range(n_items) if R[u, i] == 0]
+    scored = sorted([(predict(u, i, R, S, means), i) for i in unrated], reverse=True)
+    return [i for _, i in scored[:k_items]]
+
+hidden, R_train = {}, R.copy()
+for u in range(n_users):
+    liked = [i for i in range(n_items) if R[u, i] >= 4]
+    if liked:
+        hidden[u] = liked[0]
+        R_train[u, liked[0]] = 0   # zero it out so the recommender can't "cheat"
+
+Rc_train, means_train = mean_center(R_train)
+S_train = np.array([[cosine_sim(Rc_train[:, i], Rc_train[:, j]) for j in range(n_items)] for i in range(n_items)])
+
+K = 3
+precisions, hits = [], 0
+for u, held in hidden.items():
+    recs = recommend_top_k(u, R_train, S_train, means_train, k_items=K)
+    hit = held in recs
+    hits += hit
+    precisions.append(1 / K if hit else 0.0)
+    print(f"{users[u]:5s} held-out: {items[held]:10s} top-{K}: {[items[i] for i in recs]}  hit={hit}")
+
+print(f"\nPrecision@{K} = {sum(precisions)/len(precisions):.3f}   Recall@{K} = {hits/len(hidden):.3f}  (n={len(hidden)} users)")
+```
+
+```
+Ana   held-out: Inception  top-3: ['Inception', 'The Office']            hit=True
+Bo    held-out: Inception  top-3: ['Inception', 'The Office', 'Shrek']   hit=True
+Cy    held-out: Up         top-3: ['Up', 'Her', 'Parasite']              hit=True
+Dee   held-out: Up         top-3: ['Up', 'Her']                          hit=True
+Ezra  held-out: Inception  top-3: ['Inception', 'Up', 'Shrek']           hit=True
+Fay   held-out: Up         top-3: ['Up', 'Her', 'Inception']             hit=True
+
+Precision@3 = 0.333   Recall@3 = 1.000  (n=6 users)
+```
+
+Every user's held-out favorite came back as their single top recommendation (Precision@3 = 0.333, since 1 of the 3 recommended slots was relevant for everyone; Recall@3 = 1.000, since the one relevant item for each user was recovered every time). Read this result honestly rather than triumphantly: a 6-item, 6-user catalog with only one truly relevant held-out item per user is small enough that recovering it is close to guaranteed — there just aren't many competing candidates to get confused with. A real evaluation needs a catalog and a user base large enough that "always recommend the most popular item" *doesn't* trivially win, which is exactly what the exercise below asks you to build and check for yourself.
+
+## Exercise
+
+1. Generate a synthetic rating dataset with at least 15 users and 12 items — don't hand-write every value; write a small generator that assigns each user and each item a hidden 2D "taste vector," produces a rating by combining them plus a bit of random noise, and zeroes out a random 40-60% of entries to simulate real sparsity (this is the same latent-factor idea you just trained a matrix factorization model to *recover* — here you're going the other direction, using it to *generate* data).
+2. Implement item-based collaborative filtering on this bigger dataset (you can reuse this module's functions directly).
+3. Run the same leave-one-out evaluation: hold out one liked item per user, rebuild recommendations, and report Precision@5 and Recall@5 across all users.
+4. Compare against a trivial baseline that always recommends the 5 most-frequently-highly-rated items in the whole catalog, with no personalization at all. Report both methods' Precision@5 and Recall@5 side by side, and write 2-3 sentences on whether collaborative filtering actually beat the non-personalized baseline on your dataset, and why a larger, noisier, more realistic dataset makes this comparison meaningful in a way the 6x6 toy dataset in this module couldn't.

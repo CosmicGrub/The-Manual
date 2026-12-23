@@ -1,0 +1,20 @@
+[
+  {
+    "id": "software-engineering/tier-4/database-migration-strategy/s1",
+    "title": "\"Refactoring Databases\" (2006) and the Origin of Evolutionary Database Design",
+    "domain": "history",
+    "explainer": "The idea that a database schema should evolve in small, disciplined, version-controlled steps rather than being 'designed once up front' comes from Scott W. Ambler and Pramod J. Sadalage's 2006 book 'Refactoring Databases: Evolutionary Database Design.' Writing during the rise of agile and extreme programming, when Kent Beck and others were already arguing code should be refactored continuously rather than perfected in advance, Ambler and Sadalage made the same case for the database layer specifically — arguing it is harder than refactoring code, because a schema change also has to migrate existing data without losing it, and because the database is usually shared by more than one application and more than one team at once. Their book formalized the expand-contract (parallel change) technique this lesson teaches as the standard way to make a breaking schema change survive that sharing: add the new structure, run both old and new in parallel while every consumer migrates at its own pace, then remove the old structure once nothing depends on it. Martin Fowler, who wrote the book's foreword and later folded the same pattern into his own bliki as 'Parallel Change,' helped carry the idea from a niche database-tooling concern into the default assumption behind every versioned migration tool in use today, from Rails migrations to Flyway to Prisma Migrate.",
+    "resources": [
+      {
+        "title": "Refactoring Databases: Evolutionary Database Design (book overview)",
+        "url": "https://martinfowler.com/books/refactoringDatabases.html",
+        "source": "martinfowler.com"
+      },
+      {
+        "title": "ParallelChange",
+        "url": "https://martinfowler.com/bliki/ParallelChange.html",
+        "source": "Martin Fowler's bliki"
+      }
+    ]
+  }
+]

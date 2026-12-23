@@ -1,0 +1,98 @@
+[
+  {
+    "id": "ai-ml-prompting/tier-4/llm-as-judge-rubric-based-grading/q1",
+    "type": "multiple_choice",
+    "prompt": "What are the three essential ingredients of an LLM-as-judge call, as this module defines the pattern?",
+    "choices": [
+      "The candidate response, a rubric or reference to grade it against, and a request for a structured, parseable verdict",
+      "A fine-tuning dataset, a reward model, and a human labeler",
+      "Two candidate responses and a coin flip to break ties",
+      "The candidate response and nothing else, since the judge model infers the rubric on its own"
+    ],
+    "correctIndex": 0
+  },
+  {
+    "id": "ai-ml-prompting/tier-4/llm-as-judge-rubric-based-grading/q2",
+    "type": "multiple_choice",
+    "prompt": "Why does this module insist a judge call request a 'rationale' field alongside the numeric score, rather than just the score?",
+    "choices": [
+      "It makes the JSON output smaller and faster to parse",
+      "A rationale citing specific evidence is itself a cheap quality check -- a rationale that doesn't actually support its own score is a visible sign the judge prompt is broken, and it gives you something to audit later when a verdict is disputed",
+      "Rationales are required by the Anthropic API and cannot be omitted",
+      "The rationale field replaces the need for calibration against a human-labeled gold set"
+    ],
+    "correctIndex": 1
+  },
+  {
+    "id": "ai-ml-prompting/tier-4/llm-as-judge-rubric-based-grading/q3",
+    "type": "multiple_choice",
+    "prompt": "A team needs to grade thousands of free-text answers and wants separate, actionable feedback on correctness, completeness, and clarity rather than one blended number. Which rubric shape fits best, and what's its main cost?",
+    "choices": [
+      "A holistic single-score rubric; its main cost is that it's too slow to author",
+      "An analytic multi-dimension rubric; its main cost is more tokens per call plus a new per-dimension consistency risk (e.g. a judge lenient on one dimension across the board)",
+      "A binary pass/fail criteria list; its main cost is that it can never assess clarity",
+      "Rule-based keyword matching; its main cost is API latency"
+    ],
+    "correctIndex": 1
+  },
+  {
+    "id": "ai-ml-prompting/tier-4/llm-as-judge-rubric-based-grading/q4",
+    "type": "multiple_choice",
+    "prompt": "According to Zheng et al.'s 'Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena,' roughly how well did a strong LLM judge's verdicts agree with human preference, and why does that result matter for this module's whole premise?",
+    "choices": [
+      "Around 50%, no better than chance, which the paper used to argue LLM judges should never be used",
+      "Over 80%, roughly the same level at which humans agree with each other -- a result that is the actual evidence that makes LLM-as-judge viable as a technique at all, not just a convenient shortcut",
+      "100%, meaning LLM judges require no calibration or failure-mode mitigation whatsoever",
+      "The paper did not measure agreement with human preference at all"
+    ],
+    "correctIndex": 1
+  },
+  {
+    "id": "ai-ml-prompting/tier-4/llm-as-judge-rubric-based-grading/q5",
+    "type": "multiple_choice",
+    "prompt": "A judge model consistently rates responses written in a style close to its own more favorably, independent of actual correctness. What is this bias called, and what's the recommended mitigation?",
+    "choices": [
+      "Position bias; mitigated by swapping the order of the two responses being compared",
+      "Self-preference (self-enhancement) bias; mitigated by using a different model family or generation as the judge than the one being evaluated, and treating agreement across different judges as stronger evidence",
+      "Verbosity bias; mitigated by truncating all responses to the same length before grading",
+      "Limited reasoning ability; mitigated by lowering the judge's temperature to 0"
+    ],
+    "correctIndex": 1
+  },
+  {
+    "id": "ai-ml-prompting/tier-4/llm-as-judge-rubric-based-grading/q6",
+    "type": "multiple_choice",
+    "prompt": "Why does swapping response order and re-running a pairwise LLM-judge comparison specifically test for position bias rather than verbosity bias?",
+    "choices": [
+      "Because verbosity bias only affects holistic single-score rubrics, never pairwise comparisons",
+      "Because position bias is about the verdict changing based on which slot (first or second) a response is shown in, independent of its content -- swapping order and checking for a changed verdict isolates exactly that effect, whereas response length doesn't change at all when you swap order",
+      "Because swapping order always increases the measured verbosity of both responses",
+      "Swapping order actually has no diagnostic value for either bias"
+    ],
+    "correctIndex": 1
+  },
+  {
+    "id": "ai-ml-prompting/tier-4/llm-as-judge-rubric-based-grading/q7",
+    "type": "multiple_choice",
+    "prompt": "This app's own 69 `explain_back` questions are currently self-graded, with a paused design fork between a rubric-free judge (ships immediately, less consistent) and a rubric-authored judge (more consistent, requires real content-authoring work). Which rubric shape from this module does the 'rubric-authored' fork most directly correspond to?",
+    "choices": [
+      "A holistic single-score rubric, since it requires the least authoring time",
+      "A binary pass/fail criteria list or an analytic multi-dimension rubric, since both require someone to explicitly enumerate the specific claims or dimensions that separate a correct explanation from an incorrect one -- the real content-authoring work the paused decision named",
+      "Rule-based keyword matching, since it requires zero LLM calls",
+      "None of this module's rubric shapes relate to that paused decision"
+    ],
+    "correctIndex": 1
+  },
+  {
+    "id": "ai-ml-prompting/tier-4/llm-as-judge-rubric-based-grading/q8",
+    "type": "multiple_choice",
+    "prompt": "A team is deciding between rule-based keyword matching, an LLM judge, and human grading for scoring free-text answers at scale. What does this module recommend as the realistic production pattern?",
+    "choices": [
+      "Always use human grading alone, since it is the only reliable option",
+      "Pick exactly one grader and use it for every case, since mixing graders introduces inconsistency",
+      "Use keyword checks for the narrow, enumerable cases for free, an LLM judge for the open-ended middle at moderate cost, and reserve human review for low-confidence or disputed cases and periodic audits of the judge itself",
+      "Always use rule-based matching, since LLM judges are too unreliable to use in any production system"
+    ],
+    "correctIndex": 2
+  }
+]
