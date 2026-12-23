@@ -1435,3 +1435,19 @@ Everything else checked out against real GHC output on the first pass: the curry
 
 **Result:** Real, attributed career/credentialing advice and an honest map of which "Linux + tool" security combinations this track does and doesn't yet teach are now part of the actual syllabus a learner reads, not left in chat. Updates this entry only — no `MASTERFILE.md` figures changed.
 
+## [0.93.3] — 2026-12-23 — Full 9-track, 319-lesson quality audit: no new modules needed, 3 real bugs fixed, 4 stale doc counts corrected
+
+**Context:** asked to build "amazing modules for all of the lessons across the curriculum... but only if it makes sense to do so," given 319 lessons across 9 tracks were too large to rewrite wall-to-wall without evidence any of it needed rewriting. Ran a read-only audit of all 9 tracks in parallel (one dedicated agent per track: `ai-ml-prompting`, `capstones-career`, `cs-foundations`, `cybersecurity-ethical-hacking`, `devops-tooling`, `hardware-systems`, `languages`, `platforms`, `software-engineering`) against this app's own established quality bar — real taught content in the lesson body (not link-dumping), concrete runnable code, a genuine closing Exercise, hour estimates matching actual depth, non-trivial quizzes, no duplicate/stale/guessed curated-resource links — before writing a single new word.
+
+**Result of the audit: all 9 tracks are already in excellent shape.** Zero lessons across all 319 were found to be genuinely thin, link-dump, or padded relative to their stated hours — several lessons that looked suspicious on a raw word-count heuristic (low words-per-hour) were read in full and turned out to be dense, correctly scoped to hands-on/lab/build time rather than reading time. No new "amazing modules" were warranted anywhere by this evidence, so none were force-added — consistent with the instruction's own "only if it makes sense to do so."
+
+**3 real bugs found and fixed** (a dangling, content-free `## Check your understanding` heading left over after a complete Exercise section, in exactly 3 files — confirmed via a global `grep` sweep, not just the 2 tracks that happened to surface it): `content/ai-ml-prompting/tier-1/linear-algebra-applied-to-ml.mdx`, `content/hardware-systems/tier-2/buses-and-io-fundamentals.mdx`, `content/hardware-systems/tier-3/real-time-and-networked-embedded-systems.mdx`. Each lesson's actual content was already complete and strong; the stray heading was deleted.
+
+**4 stale lesson-count/hour-total doc nits fixed**, each a one-line correction where a track's intro sentence or a tier header hadn't been updated after a lesson was added: `docs/curriculum/ai-ml-prompting.md` ("32 of 36" → "33 of 37"), `docs/curriculum/capstones-career.md` ("17 of 29" → "17 of 30"), `docs/curriculum/software-engineering.md` ("33 of 35" → "33 of 36"), `docs/curriculum/languages.md` (Tier 2 header "~41h" → "~44h", matching the actual on-disk sum). `docs/curriculum/cybersecurity-ethical-hacking.md`'s own stale count ("27 of 31") was found too but deliberately left for a follow-up pass, since that file was being concurrently edited by the in-flight pwn.college-inspired binary exploitation module addition at audit time.
+
+**Also confirmed, not changed:** `hardware-systems` has 2 lessons using a non-`## Exercise` closing heading name (`## Try It Yourself`, `## Do this:`) — cosmetic only, both have genuine hands-on content, left as-is.
+
+**Verified:** `app/`'s `npm run build` and `npx tsc --noEmit`, and `mobile/`'s parallel build pipeline and `tsc --noEmit`, both re-run clean after the fixes.
+
+**Result:** The curriculum's actual quality was verified empirically rather than assumed — the honest finding is that no broad rewrite was warranted, and the real, specific defects the audit did surface (not hypothetical ones) are now fixed.
+

@@ -195,5 +195,3 @@ X4 = np.array([
 4. How much total variance do the top 2 components explain? Is it enough that you'd feel comfortable dropping the other 4 dimensions?
 
 **Hint:** `np.linalg.eigh` returns eigenvalues in ascending order every time — if you forget to reverse the order before picking "the top k," you'll silently grab the *least* important directions. Also: don't skip centering (`X4 - X4.mean(axis=0)`) — covariance is only meaningful for centered data.
-
-## Check your understanding

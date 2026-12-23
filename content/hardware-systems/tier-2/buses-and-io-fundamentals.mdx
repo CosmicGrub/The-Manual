@@ -131,5 +131,3 @@ A microcontroller needs to capture every byte from a GPS module running UART at 
 3. Now suppose the main loop also has to do 2 ms of sensor-fusion math per iteration. Explain concretely why polling now risks *dropping* bytes on the faster (115200) link, while an interrupt-based design does not.
 
 *Hint:* the 115200 link's inter-byte gap is about 86.8 µs — compare that directly to the 2 ms of blocking work per loop iteration, not to the CPU's raw clock speed.
-
-## Check your understanding

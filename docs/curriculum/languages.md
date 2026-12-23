@@ -87,7 +87,7 @@ Track: Programming Language Mastery. A deliberate polyglot path from absolute-be
 
 **Goal:** Work independently on small projects without hand-holding. Deepen Python into real OOP and stdlib fluency, add static typing via TypeScript, take the first real step into a systems language (C) with pointers and manual memory, and pick up SQL and testing discipline.
 
-**Modules** (~41h):
+**Modules** (~44h):
 
 - **Intermediate Python: OOP & Standard Library** — ~10h: assumes CS Foundations Tier 2's OOP concepts (classes, inheritance, composition) are already understood — this module is Python's *syntax* for them (dunder methods, decorators & context managers) plus itertools/collections/dataclasses
 - **TypeScript Fundamentals** — ~8h: adding static types atop JS, interfaces & basic generics, tsconfig and compiling TS to JS
