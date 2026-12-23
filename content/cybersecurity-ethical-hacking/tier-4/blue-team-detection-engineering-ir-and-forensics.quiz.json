@@ -94,5 +94,29 @@
       "Event ID 7 (Image Load)"
     ],
     "correctIndex": 2
+  },
+  {
+    "id": "cybersecurity-ethical-hacking/tier-4/blue-team-detection-engineering-ir-and-forensics/q9",
+    "type": "multiple_choice",
+    "prompt": "In the AegisAI-ZT case study, why does the system use BOTH a deterministic rule and a machine-learning (Isolation Forest) score instead of just one or the other?",
+    "choices": [
+      "The deterministic rule is only a fallback for when the ML model is offline",
+      "Each is independently auditable and can escalate response on its own, so no single signal is a single point of failure -- a fixed rule never silently normalizes to an attack the way a learned baseline can",
+      "Machine learning models are always more accurate than fixed rules for security decisions",
+      "Deterministic rules cannot be used in real-time systems, only batch analysis"
+    ],
+    "correctIndex": 1
+  },
+  {
+    "id": "cybersecurity-ethical-hacking/tier-4/blue-team-detection-engineering-ir-and-forensics/q10",
+    "type": "multiple_choice",
+    "prompt": "In the paper's sustained-CPU-pressure scenario, the risk tier eventually decayed from CRITICAL down to HIGH even though the attacker's load never stopped. What does this reveal about anomaly-detection models like Isolation Forest?",
+    "choices": [
+      "The model was malfunctioning and needed to be retrained",
+      "They score deviation from a learned rolling baseline, not raw resource usage -- sustained abnormal behavior can get absorbed into the baseline over time, which is exactly why a deterministic rule needs to stand beside it",
+      "CPU-based anomaly detection is never useful for security purposes",
+      "The firewall ban automatically expired after a fixed timeout"
+    ],
+    "correctIndex": 1
   }
 ]

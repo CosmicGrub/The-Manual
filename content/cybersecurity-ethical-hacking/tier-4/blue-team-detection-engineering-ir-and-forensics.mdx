@@ -3,7 +3,7 @@ trackId: cybersecurity-ethical-hacking
 tier: 4
 title: "Path B — Blue Team: Detection Engineering, IR & Forensics"
 order: 3
-estimatedHours: 35
+estimatedHours: 40
 slug: blue-team-detection-engineering-ir-and-forensics
 ---
 
@@ -216,6 +216,67 @@ grep "Failed password" /var/log/auth.log
 ```
 then in Kibana, a terms aggregation on `user.name` filtered to `source.ip:"192.168.56.30"` over a 1-hour window, cardinality ≥ 10. One failed attempt per username evades any "N failures for one account" rule entirely — it's only visible by hunting the aggregate pattern.
 
+## 6. Zero Trust in Practice: A Hybrid ML + Deterministic Case Study
+
+Everything above detects after the fact and a human (you) decides what to do about it. Zero Trust architecture asks a harder question: can the *response* itself be automated, safely, without waiting for a human to read a dashboard? The core Zero Trust principle is "never trust, always verify, continuously" — not a perimeter firewall that trusts anything already inside, but every request, every session, re-evaluated on an ongoing basis against current behavioral evidence, not a one-time login.
+
+A real, recent applied-research example of this is worth studying closely: **"AegisAI-ZT: Hybrid Machine-Learning and Deterministic Risk Scoring for Autonomous Zero Trust Enforcement"** by **Christopher J. Weatherspoon and Sharmila Paul**, researchers in the Department of Information Systems and Cyber Security, College of AI, Cyber and Computing at the University of Texas at San Antonio (UTSA), presented at the 2026 Cyber Awareness and Research Symposium (CARS). The paper's own abstract states its design and results plainly:
+
+> "This paper presents AegisAI-ZT, a hybrid machine-learning and deterministic trust-orchestration agent that couples continuous behavioral anomaly detection and authentication-failure scoring to graduated Zero Trust enforcement. Once per second the agent scores host behavioral telemetry with a lightweight Isolation Forest model with an explicit and auditable score-to-action mapping, converts the score to a bounded 0 to 100 risk value, and maps it, together with an authentication-failure risk, to one of four graduated response tiers."
+
+Unpack the two halves of "hybrid" here, because the distinction is the whole lesson:
+
+**The deterministic half** is just a rule, auditable by reading it: `risk = min(20 × consecutive_ssh_failures, 100)`. Five failed SSH logins from one source and the deterministic path alone has already reached maximum risk — no model, no training data, no ambiguity about why it fired. In the paper's live test, repeated SSH authentication failures from an internal foothold drove this path straight to the isolating tier and a real firewall ban (UFW) landed in about one second.
+
+**The learned half** scores something a fixed rule can't easily express: "is this host's *overall behavior* unusual for this host," using an Isolation Forest — an anomaly-detection model that isolates outlier data points faster than normal ones in a random partitioning of the feature space, producing an anomaly score with no labeled "attack" examples required. On a compromised host under sustained CPU pressure, the learned path watched utilization jump from 8.6% to 100%, scored it CRITICAL with an anomaly reading of 0.9931 and a mapped risk of 99.31 out of 100, and the agent isolated the host autonomously. Across 500 one-second observations it raised 78 "restrict" and 2 "isolate" decisions — and, notably, when the same elevated CPU load *persisted* long enough to get absorbed into the model's rolling baseline, the risk tier decayed back down to HIGH rather than staying pinned at CRITICAL forever. That decay is the paper's most important teaching point: an anomaly detector scores deviation from a learned baseline, not raw resource usage — which is exactly why it needs the deterministic half standing beside it. A model that "gets used to" a sustained attack is a real failure mode; a hard rule like the SSH-failure count never silently normalizes.
+
+Both scores map independently into the same four-tier table (LOW / MEDIUM / HIGH / CRITICAL → monitor / restrict / isolate), so either signal alone can escalate response — the deterministic rule doesn't need the model to agree, and vice versa. That's the actual architecture worth internalizing, more than any specific number in the paper: **two independent, individually-auditable scoring paths, mapped to one shared action table, so no single signal is a single point of failure.**
+
+Read the paper's own limitations section with the same attention you give its results — it's unusually candid, and that candor is itself good pedagogy. It's an explicit proof-of-concept: one segmented virtual testbed, one attack class (SSH brute-force plus a CPU-pressure scenario), no comparison against a baseline tool like Fail2Ban, and valid-credential lateral movement (an attacker who never triggers an auth failure at all) is named as future work, not something the current design catches. A real system you'd trust in production needs all of that closed first. Citing a paper's stated limitations as plainly as its results is the professional norm this whole exercise is trying to model — a security claim that lists nothing it *doesn't* cover is the one to distrust.
+
+**A caveat on the source material, stated plainly:** at the time this was written, no indexed IEEE Xplore page or DOI could be located for this paper, despite the stated CARS 2026 / IEEE venue — it may simply not be indexed yet, or publication may still be pending; don't treat an IEEE citation here as confirmed. The author's companion GitHub repository (`github.com/cweatherspoon92/AegisAI-ZT`) currently contains only the manuscript PDF and a short README, not the runnable agent/scenario code the paper's own "Artifact Availability" section describes as forthcoming — so unlike the OWASP/Nuclei/ProjectDiscovery repos elsewhere in this curriculum, this is not yet a place to go file a pull request. Treat it as a paper citation, not a live open-source project, until that artifact actually ships.
+
+**Build a toy version of the same pattern**, feeding off the exact ELK pipeline you already stood up in Section 1 — this is the concrete, hands-on half of this section, not just reading about someone else's system:
+
+```python
+# toy_zero_trust_agent.py -- a minimal, honest reproduction of AegisAI-ZT's core idea
+# Deliberately small: one feature, one model, one deterministic rule. Real systems
+# would score many host-telemetry features at once -- this isolates the *pattern*.
+from sklearn.ensemble import IsolationForest
+import numpy as np
+
+# "Training" data: 300 seconds of this host's normal CPU utilization (synthetic here;
+# in your lab, pull this from Metricbeat/Filebeat data already landing in Elasticsearch)
+baseline_cpu = np.random.normal(loc=15.0, scale=4.0, size=300).reshape(-1, 1)
+model = IsolationForest(contamination=0.02, random_state=0).fit(baseline_cpu)
+
+def anomaly_risk(cpu_percent):
+    # decision_function: higher = more normal, lower/negative = more anomalous.
+    # Flip and rescale to a bounded 0-100 risk value, same shape as the paper's mapping.
+    raw = model.decision_function([[cpu_percent]])[0]
+    return round(max(0.0, min(100.0, (0.5 - raw) * 100)), 2)
+
+def deterministic_risk(consecutive_ssh_failures):
+    return min(20 * consecutive_ssh_failures, 100)
+
+def tier_for(risk):
+    if risk >= 90: return "CRITICAL -- isolate"
+    if risk >= 70: return "HIGH -- restrict"
+    if risk >= 40: return "MEDIUM -- monitor closely"
+    return "LOW -- monitor"
+
+def evaluate(cpu_percent, consecutive_ssh_failures):
+    ml_risk = anomaly_risk(cpu_percent)
+    rule_risk = deterministic_risk(consecutive_ssh_failures)
+    combined = max(ml_risk, rule_risk)  # either independent signal can escalate
+    return {"ml_risk": ml_risk, "rule_risk": rule_risk, "action": tier_for(combined)}
+
+print(evaluate(cpu_percent=97.0, consecutive_ssh_failures=0))   # ML path should dominate
+print(evaluate(cpu_percent=14.0, consecutive_ssh_failures=6))   # deterministic path should dominate
+```
+
+Wire it into your own lab, not just this script in isolation: pull the last 5 minutes of `source.ip` failed-SSH counts from your existing `auth.log` Filebeat index (the same query style as Section 5's hunt) to drive `consecutive_ssh_failures` for real, and pull real CPU telemetry if you have Metricbeat running, or simulate a spike with `stress-ng --cpu 2 --timeout 30s` on your Metasploitable2 box and watch the score react. Log each `evaluate()` call back into Elasticsearch as its own document type (`zt-agent-*`), and build one more Kibana panel plotting `ml_risk` and `rule_risk` over time during a simulated attack — now you have the same kind of auditable timeline the paper argues autonomous enforcement needs, running on your own lab data instead of someone else's testbed.
+
 ## Exercise
 
 Re-run the Tier 3 Kerberoasting attack against your own AD home lab, but this time with your ELK stack live and both detection rules from Section 2 enabled. Then, without looking back at this module:
@@ -223,5 +284,6 @@ Re-run the Tier 3 Kerberoasting attack against your own AD home lab, but this ti
 1. Confirm the burst rule fires and pull the exact timestamp and source account from Kibana.
 2. Capture a fresh memory image from the attacking step's target host and use Volatility 3 to recover the exact tool command line used (not just the process name).
 3. Write your own IR-2026-00X report following the Summary / Timeline / Root Cause / Remediation / Lessons Learned structure from Section 3, using your own timestamps and findings — not the ones shown above.
+4. Extend Section 6's toy agent to react to your own Kerberoasting attack: feed it the 4769-ticket-burst count (deterministic path) and, if you have resource telemetry running, the CPU/network spike from the cracking step (ML path). Does either path escalate to "isolate" before your Section 2 SIEM rule would have fired on its own? Write one paragraph on what that tells you about the tradeoff between an auditable fixed rule and a learned anomaly score — which would you trust to take an autonomous action with no human in the loop, and why?
 
 Hint: if the threshold rule doesn't fire, check whether your roasting tool requested fewer than 5 distinct SPNs — that's the rule's threshold doing exactly what it's supposed to, and it tells you something real about tuning detection thresholds against your own attacker tradecraft.
